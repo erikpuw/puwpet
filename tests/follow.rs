@@ -1,0 +1,229 @@
+use puwpet::follow::{Follower, Mouse};
+use puwpet::pose::Act;
+use std::f32::consts::TAU;
+
+const DT: f32 = 1.0 / 60.0;
+
+fn at(x: f32, y: f32) -> Mouse {
+    Mouse { x, y, ..Mouse::default() }
+}
+fn rest(cat: &mut Follower, m: Mouse, seconds: f32) {
+    for _ in 0..(seconds / DT) as usize {
+        cat.step(DT, m);
+    }
+}
+fn cat() -> Follower {
+    let mut c = Follower::new(500.0, 500.0, 1.0);
+    rest(&mut c, at(500.0, 500.0), 1.0);
+    c
+}
+/// Cho chuột đi theo đường vẽ và ghi lại các động tác đã diễn.
+fn drive(c: &mut Follower, seconds: f32, path: impl Fn(f32) -> (f32, f32)) -> Vec<Act> {
+    let mut seen = vec![];
+    for i in 0..(seconds / DT) as usize {
+        let (x, y) = path(i as f32 * DT);
+        c.step(DT, at(x, y));
+        if seen.last() != Some(&c.anim.act()) {
+            seen.push(c.anim.act());
+        }
+    }
+    seen
+}
+
+#[test]
+fn chay_theo_va_dung_canh_chuot() {
+    let mut c = cat();
+    let seen = drive(&mut c, 1.0, |t| (500.0 + 900.0 * t.min(1.0), 500.0));
+    assert!(seen.contains(&Act::Run), "{seen:?}");
+    assert!(c.anim.heading.cos() > 0.9, "phải quay về hướng chạy: {}", c.anim.heading);
+    rest(&mut c, at(1400.0, 500.0), 2.0);
+    let gap = (c.x - 1400.0).hypot(c.y - 500.0);
+    assert!(gap < 45.0, "mèo phải dừng cạnh chuột, còn cách {gap}");
+}
+
+#[test]
+fn cuon_len_va_xuong_lan_nguoc_chieu_nhau() {
+    for (scroll, sign) in [(-1.0, 1.0), (1.0, -1.0)] {
+        let mut c = cat();
+        for i in 0..40 {
+            let s = if i % 6 == 0 { scroll } else { 0.0 };
+            c.step(DT, Mouse { scroll: s, ..at(500.0, 500.0) });
+        }
+        assert_eq!(c.anim.act(), Act::Roll);
+        assert!(c.anim.pose.tumble * sign > 1.0, "{}", c.anim.pose.tumble);
+        rest(&mut c, at(500.0, 500.0), 1.5);
+        assert_ne!(c.anim.act(), Act::Roll);
+        assert!(c.anim.pose.tumble.abs() < 0.05, "phải đứng thẳng lại");
+    }
+}
+
+#[test]
+fn xoay_vong_thi_chong_mat_roi_nga() {
+    for direction in [1.0, -1.0] {
+        let mut c = cat();
+        let seen = drive(&mut c, 2.5, |t| {
+            let a = direction * t * TAU * 1.6;
+            (500.0 + 110.0 * a.cos(), 500.0 + 110.0 * a.sin())
+        });
+        assert!(seen.contains(&Act::Fall), "{seen:?}");
+        rest(&mut c, at(500.0, 500.0), 3.5);
+        assert_ne!(c.anim.act(), Act::Fall, "phải tự đứng dậy");
+        assert!(c.anim.pose.tip.abs() < 0.05);
+    }
+}
+
+#[test]
+fn di_chuyen_thuong_khong_lam_meo_nga() {
+    let mut c = cat();
+    // Đi một vòng chậm, rồi đường lượn sóng nhanh.
+    let slow = drive(&mut c, 6.0, |t| (500.0 + 200.0 * (t * TAU / 6.0).cos(), 500.0 + 200.0 * (t * TAU / 6.0).sin()));
+    let wave = drive(&mut c, 2.0, |t| (700.0 + 500.0 * t, 500.0 + 90.0 * (t * 9.0).sin()));
+    assert!(!slow.contains(&Act::Fall) && !wave.contains(&Act::Fall), "{slow:?} {wave:?}");
+}
+
+#[test]
+fn lac_ngang_nhanh_thi_nga_lac_cham_thi_ru() {
+    let shake = |width: f32| {
+        let mut c = cat();
+        drive(&mut c, 1.4, |t| (500.0 + width * (t * TAU * 3.0).sin(), 500.0))
+    };
+    assert!(shake(160.0).contains(&Act::Fall));
+    let gentle = shake(35.0);
+    assert!(gentle.contains(&Act::Purr) && !gentle.contains(&Act::Fall), "{gentle:?}");
+}
+
+#[test]
+fn bam_chuot_go_chan() {
+    for (m, act) in [
+        (Mouse { left_clicks: 1, ..at(500.0, 500.0) }, Act::LeftPaw),
+        (Mouse { right_clicks: 1, ..at(500.0, 500.0) }, Act::RightPaw),
+        (Mouse { middle_clicks: 1, ..at(500.0, 500.0) }, Act::BothPaws),
+    ] {
+        let mut c = cat();
+        c.step(DT, m);
+        assert_eq!(c.anim.act(), act);
+        rest(&mut c, at(500.0, 500.0), 0.6);
+        assert_eq!(c.anim.act(), Act::Idle);
+    }
+}
+
+#[test]
+fn dung_yen_thi_ngoi_roi_ngu_va_day_khi_chuot_di() {
+    let mut c = cat();
+    rest(&mut c, at(500.0, 500.0), 4.0);
+    assert_eq!(c.anim.act(), Act::Sit);
+    rest(&mut c, at(500.0, 500.0), 26.0);
+    assert_eq!(c.anim.act(), Act::Sleep);
+    c.step(DT, at(503.0, 500.0));
+    assert_eq!(c.anim.act(), Act::Wake);
+    let seen = drive(&mut c, 1.0, |t| (503.0 + 700.0 * t, 500.0));
+    assert!(seen.contains(&Act::Run), "{seen:?}");
+}
+
+#[test]
+fn khop_xuong_luon_huu_han() {
+    let mut c = cat();
+    for i in 0..4000 {
+        let t = i as f32 * DT;
+        let m = Mouse {
+            scroll: if i % 170 < 20 { 2.0 } else { 0.0 },
+            left_clicks: (i % 97 == 0) as u32,
+            ..at(500.0 + 800.0 * (t * 3.1).sin(), 500.0 + 400.0 * (t * 4.7).cos())
+        };
+        c.step(if i % 50 == 0 { 0.05 } else { DT }, m);
+        assert!(c.x.is_finite() && c.y.is_finite());
+        let p = &c.anim.pose;
+        for v in p.spine.iter().chain(&p.tail).chain(&p.paws).chain([&p.head]) {
+            assert!(v.len() < 140.0, "khớp văng xa ở khung {i}: {v:?} {:?}", c.anim.act());
+        }
+    }
+}
+
+#[test]
+fn nga_xong_quay_mat_ve_phia_nguoi_xem() {
+    let mut c = cat();
+    let circle = |t: f32| (500.0 + 130.0 * (t * TAU * 1.7).cos(), 500.0 + 130.0 * (t * TAU * 1.7).sin());
+    drive(&mut c, 2.0, circle);
+    let (x, y) = circle(2.0);
+    rest(&mut c, at(x, y), 3.2);
+    let facing = c.anim.facing();
+    assert!(facing.sin() < -0.2, "đang quay lưng: {facing} {:?}", c.anim.act());
+}
+
+#[test]
+fn keo_chuot_thi_chan_truoc_om_chan_sau_chay() {
+    let mut c = cat();
+    c.step(DT, Mouse { left_clicks: 1, left_down: true, any_down: true, ..at(500.0, 500.0) });
+    let (mut hind, mut hold) = ((f32::MAX, f32::MIN), 0f32);
+    for i in 1..90 {
+        let x = 500.0 + i as f32 * 5.0;
+        c.step(DT, Mouse { left_down: true, any_down: true, ..at(x, 500.0) });
+        if i > 45 {
+            assert_eq!(c.anim.act(), Act::Drag);
+            let p = &c.anim.pose;
+            // Bàn chân trước tính ra màn hình phải nằm ngay chuột.
+            hold = hold.max((c.x + p.paws[0].0 * c.anim.heading.cos() - x).abs());
+            hind = (hind.0.min(p.paws[2].0), hind.1.max(p.paws[2].0));
+        }
+    }
+    assert!(hold < 6.0, "chân trước tuột khỏi chuột {hold}");
+    assert!(hind.1 - hind.0 > 12.0, "chân sau phải chạy: {hind:?}");
+    rest(&mut c, Mouse { left_down: true, any_down: true, ..at(950.0, 500.0) }, 1.0);
+    let still = c.anim.pose.paws[2];
+    rest(&mut c, Mouse { left_down: true, any_down: true, ..at(950.0, 500.0) }, 0.2);
+    assert_eq!(c.anim.act(), Act::Drag);
+    assert!((c.anim.pose.paws[2] - still).len() < 0.5, "ngừng kéo thì chân sau đứng lại");
+    rest(&mut c, at(950.0, 500.0), 0.5);
+    assert_ne!(c.anim.act(), Act::Drag);
+}
+
+#[test]
+fn keo_chuot_thi_vo_mot_cai_roi_giu_chat_buong_ra_thi_dung_roi_ngoi() {
+    let mut c = cat();
+    let (mut leaps, mut in_air) = (0, false);
+    for i in 0..150 {
+        let x = 500.0 + i as f32 * 4.0;
+        c.step(DT, Mouse { left_clicks: (i == 0) as u32, left_down: true, any_down: true, ..at(x, 500.0) });
+        let up = c.anim.act() == Act::Drag && !c.anim.pressing();
+        leaps += (up && !in_air) as u32;
+        in_air = up;
+        if i > 40 {
+            assert!(c.anim.pressing(), "vồ xong phải giữ chấm, khung {i}");
+            assert!(c.anim.pose.paws[0].2 < 11.0, "tay phải ở sát đất: {}", c.anim.pose.paws[0].2);
+        }
+    }
+    assert_eq!(leaps, 1, "chỉ vồ một lần");
+    rest(&mut c, at(1096.0, 500.0), 1.5);
+    assert_eq!(c.anim.act(), Act::Idle);
+    rest(&mut c, at(1096.0, 500.0), 2.5);
+    assert_eq!(c.anim.act(), Act::Sit);
+}
+
+#[test]
+fn bam_chuot_thi_ban_chan_de_len_dau_cham() {
+    for (act, paws) in [(Act::LeftPaw, vec![0]), (Act::RightPaw, vec![1]), (Act::BothPaws, vec![0, 1])] {
+        for x in [100.0, 900.0] {
+            let mut c = cat();
+            rest(&mut c, at(x, 500.0), 2.0);
+            let hold = Mouse { any_down: true, ..at(x, 500.0) };
+            c.step(DT, Mouse {
+                left_clicks: (act == Act::LeftPaw) as u32,
+                right_clicks: (act == Act::RightPaw) as u32,
+                middle_clicks: (act == Act::BothPaws) as u32,
+                ..hold
+            });
+            rest(&mut c, hold, 0.2);
+            assert_eq!(c.anim.act(), act);
+            let (s, k) = c.anim.heading.sin_cos();
+            let (mut px, mut py) = (0.0, 0.0);
+            for i in &paws {
+                let p = c.anim.pose.paws[*i];
+                let toe = p.0 + 1.9;
+                px += (c.x + toe * k - p.1 * s) / paws.len() as f32;
+                py += (c.y - (toe * s + p.1 * k) * 0.3335 - (p.2 - 5.3) * 0.943) / paws.len() as f32;
+            }
+            let gap = (px - x).hypot(py - 500.0);
+            assert!(gap < 3.0, "{act:?} lệch chuột {gap}");
+        }
+    }
+}

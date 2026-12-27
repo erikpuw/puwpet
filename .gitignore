@@ -1,0 +1,19 @@
+/target
+/dist
+
+# Hình nháp, chỉ giữ hình README dùng
+/thiet-ke/*
+!/thiet-ke/thu-cung.png
+!/thiet-ke/cai-dat-en.png
+!/thiet-ke/cai-dat-vi.png
+
+# Khóa ký số
+*.pfx
+*.p12
+*.pvk
+*.key
+
+# Tài liệu và công cụ riêng trên máy
+/docs
+/.claude
+/.gitnexus
