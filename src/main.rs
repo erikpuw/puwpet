@@ -2,12 +2,10 @@
 //! Mèo Xiêm chạy theo chuột trên desktop.
 use puwpet::follow::{Follower, Mouse};
 use puwpet::pose::Act;
-use puwpet::render::Renderer;
-use puwpet::rig::{feet_below_center, VIEW};
-use puwpet::voice::Voice;
+use puwpet::stage::Stage;
 use puwpet::words::Text;
 use puwpet::dot::{self, Look};
-use puwpet::settings::{self, Settings};
+use puwpet::settings;
 use puwpet::{fullscreen, panel};
 use std::cell::RefCell;
 use std::time::{Duration, Instant};
@@ -81,7 +79,7 @@ fn run() -> Result<()> {
         let class = WNDCLASSW { lpfnWndProc: Some(window_proc), hInstance: instance, lpszClassName: w!("puwpet"), ..Default::default() };
         RegisterClassW(&class);
         let window = CreateWindowExW(
-            WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+            WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             w!("puwpet"),
             w!("puwpet"),
             WS_POPUP,
@@ -94,13 +92,14 @@ fn run() -> Result<()> {
             Some(instance),
             None,
         )?;
+        // Thiếu dòng này thì cửa sổ cho bấm xuyên qua không hiện hình.
+        SetLayeredWindowAttributes(window, COLORREF(0), 255, LWA_ALPHA)?;
         listen_to_mouse(Some(window))?;
 
         let mut pointer = POINT::default();
         GetCursorPos(&mut pointer)?;
         let mut scale = scale_at(pointer);
         let mut cat = Follower::new(pointer.x as f32, pointer.y as f32, scale);
-        let mut renderer = Renderer::new()?;
         // Biểu tượng số 1 do build.rs gắn vào file chạy.
         let (small_x, small_y) = (GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON));
         let icon = HICON(LoadImageW(Some(instance), PCWSTR(1 as _), IMAGE_ICON, small_x, small_y, LR_DEFAULTCOLOR)?.0);
@@ -114,8 +113,8 @@ fn run() -> Result<()> {
         }
         add_tray(window, icon);
 
-        let mut surface = Surface::new(scale)?;
-        surface.show(window, &mut renderer, &cat, settings::current())?;
+        let mut stage = Stage::new(window, scale)?;
+        stage.show(&cat, settings::current(), None)?;
         let _ = ShowWindow(window, SW_SHOWNOACTIVATE);
 
         let timer = CreateWaitableTimerExW(None, None, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS.0)?;
@@ -127,7 +126,9 @@ fn run() -> Result<()> {
                 if message.message == WM_QUIT {
                     remove_tray(window);
                     let _ = DestroyIcon(icon);
-                    return Ok(());
+                    // Trả con trỏ gốc rồi thoát luôn: lần đầu chạy, dọn card phải chờ nó dịch xong mã vẽ, có khi cả chục giây.
+                    drop(dot);
+                    std::process::exit(0);
                 }
                 let _ = TranslateMessage(&message);
                 DispatchMessageW(&message);
@@ -169,7 +170,7 @@ fn run() -> Result<()> {
             if fresh != scale {
                 scale = fresh;
                 cat.scale = scale;
-                surface = Surface::new(scale)?;
+                stage.resize(scale)?;
             }
             let chosen = settings::current();
             cat.anim.dog = chosen.pet.is_dog();
@@ -186,17 +187,25 @@ fn run() -> Result<()> {
             }
             // Bàn chân phải đè lên chấm, mà con trỏ luôn nằm trên cùng: lúc đó giấu con trỏ và tự vẽ chấm bên dưới.
             let under_paw = if chosen.dot && cat.anim.pressing() && over_arrow() {
-                surface.dot_at(&cat, pointer, chosen.size.scale())
+                stage.dot_at(&cat, pointer, chosen.size.scale())
             } else {
                 None
             };
-            renderer.dot = under_paw.unwrap_or_default();
             if under_paw.is_none() {
                 dot.set(if chosen.dot { Look::Dot } else { Look::Arrow })?;
             }
-            surface.show(window, &mut renderer, &cat, chosen)?;
+            let shown = match stage.show(&cat, chosen, under_paw) {
+                Ok(shown) => shown,
+                // Card vừa khởi động lại hoặc vừa cập nhật: dựng lại từ đầu.
+                Err(_) => {
+                    drop(stage);
+                    stage = Stage::new(window, scale)?;
+                    false
+                }
+            };
             stay_on_top(window);
-            if under_paw.is_some() {
+            // Chấm tự vẽ đã lên hình thì mới giấu con trỏ.
+            if under_paw.is_some() && shown {
                 dot.set(Look::UnderPaw)?;
             }
             // Càng nằm yên càng vẽ thưa cho nhẹ máy.
@@ -279,87 +288,6 @@ unsafe fn read_mouse(input: &mut Input, at: POINT) -> Mouse {
     };
     (input.left, input.right, input.middle, input.wheel) = (0, 0, 0, 0.0);
     state
-}
-
-/// Ảnh trong suốt đưa thẳng lên màn hình.
-struct Surface {
-    width: u32,
-    height: u32,
-    scale: f32,
-    dc: HDC,
-    bitmap: HBITMAP,
-    old: HGDIOBJ,
-    pixels: *mut u8,
-    /// Chỉ tạo khi con thú kêu lần đầu.
-    voice: Option<Voice>,
-}
-
-impl Surface {
-    unsafe fn new(scale: f32) -> Result<Self> {
-        let (width, height) = ((VIEW.0 * scale).round() as u32, (VIEW.1 * scale).round() as u32);
-        let info = BITMAPINFO {
-            bmiHeader: BITMAPINFOHEADER {
-                biSize: size_of::<BITMAPINFOHEADER>() as u32,
-                biWidth: width as i32,
-                biHeight: -(height as i32),
-                biPlanes: 1,
-                biBitCount: 32,
-                ..Default::default()
-            },
-            ..Default::default()
-        };
-        let mut pixels = std::ptr::null_mut();
-        let bitmap = CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut pixels, None, 0)?;
-        let dc = CreateCompatibleDC(None);
-        let old = SelectObject(dc, bitmap.into());
-        Ok(Surface { width, height, scale, dc, bitmap, old, pixels: pixels.cast(), voice: None })
-    }
-
-    /// Góc trên bên trái của khung vẽ trên màn hình.
-    fn place(&self, cat: &Follower) -> POINT {
-        POINT {
-            x: (cat.x - self.width as f32 / 2.0).round() as i32,
-            y: (cat.y - self.height as f32 / 2.0 - feet_below_center() * self.scale).round() as i32,
-        }
-    }
-
-    /// Dấu chấm ở đúng chỗ chuột, cùng cỡ với con trỏ thật. Con thú chưa chạy tới, chấm lọt ngoài khung thì không có.
-    fn dot_at(&self, cat: &Follower, pointer: POINT, size: f32) -> Option<[f32; 4]> {
-        let place = self.place(cat);
-        let x = (pointer.x - place.x) as f32 + 0.5 - self.width as f32 / 2.0;
-        let y = self.height as f32 / 2.0 - (pointer.y - place.y) as f32 - 0.5;
-        let edge = (dot::RADIUS + dot::RIM) / size * self.scale + 1.0;
-        let inside = x.abs() + edge < self.width as f32 / 2.0 && y.abs() + edge < self.height as f32 / 2.0;
-        inside.then_some([x / self.scale, y / self.scale, dot::RADIUS / size, dot::RIM / size])
-    }
-
-    unsafe fn show(&mut self, window: HWND, renderer: &mut Renderer, cat: &Follower, chosen: Settings) -> Result<()> {
-        let out = std::slice::from_raw_parts_mut(self.pixels, (self.width * self.height * 4) as usize);
-        renderer.draw(&cat.anim, chosen.pet, self.width, self.height, chosen.flat, out)?;
-        if let Some(said) = cat.anim.voice() {
-            if self.voice.is_none() {
-                self.voice = Some(Voice::new()?);
-            }
-            let voice = self.voice.as_ref().unwrap();
-            voice.draw(self.dc, (self.width, self.height), self.scale, &cat.anim, chosen, said)?;
-        }
-        let place = self.place(cat);
-        let size = SIZE { cx: self.width as i32, cy: self.height as i32 };
-        let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, SourceConstantAlpha: 255, AlphaFormat: AC_SRC_ALPHA as u8, ..Default::default() };
-        // Lỗi thoáng qua khi màn hình khóa; khung sau sẽ vẽ lại.
-        let _ = UpdateLayeredWindow(window, None, Some(&place), Some(&size), Some(self.dc), Some(&POINT::default()), COLORREF(0), Some(&blend), ULW_ALPHA);
-        Ok(())
-    }
-}
-
-impl Drop for Surface {
-    fn drop(&mut self) {
-        unsafe {
-            SelectObject(self.dc, self.old);
-            let _ = DeleteObject(self.bitmap.into());
-            let _ = DeleteDC(self.dc);
-        }
-    }
 }
 
 fn tray(window: HWND) -> NOTIFYICONDATAW {

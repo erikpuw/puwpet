@@ -8,5 +8,6 @@ pub mod pose;
 pub mod render;
 pub mod rig;
 pub mod settings;
+pub mod stage;
 pub mod voice;
 pub mod words;

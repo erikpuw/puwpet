@@ -227,6 +227,8 @@ float3 paint(float3 p, float3 n) {
 
 float3 local(float3 v) { return float3(v.x * face.x + v.y * face.y, -v.x * face.y + v.y * face.x, v.z); }
 
+// Bóng trên đất nhòe sẵn nên bốn ô của một điểm ảnh dùng chung một lần tính.
+static float ground = -1;
 // Vẽ thân; depth là độ sâu chạm da, rất xa nếu không chạm.
 float4 body(float3 ro, float3 dir, out float depth) {
     float near = clamp(.12 / view.z, .02, .1), t = 20, dm = 1e3, tm = t;
@@ -241,16 +243,20 @@ float4 body(float3 ro, float3 dir, out float depth) {
     float shadow = 0;
     float3 g = ro + dir * (-ro.z / dir.z);
     if (cov < 1 && dot(g, local(float3(0, 1, 0))) < H.w) {
-        shadow = .3 * ss(9, -6, map(float3(g.xy, 4)));
-        // Bóng ngả nhẹ sang phải: đi từ mặt đất về phía đèn, càng cao càng nhòe.
-        float3 lean = local(float3(-.5, -.1, 1));
-        float cast = 0, highest = 34 + clip_box.w / CP;
-        [loop] for (int j = 0; j < 18 && cast < .98; j++) {
-            float h = 2 + (highest - 2) * j / 18, soft = 3 + h * .09;
-            cast = max(cast, ss(soft, -soft, map(g + lean * h)));
+        if (ground < 0) {
+            shadow = .3 * ss(9, -6, map(float3(g.xy, 4)));
+            // Bóng ngả nhẹ sang phải: đi từ mặt đất về phía đèn, càng cao càng nhòe.
+            float3 lean = local(float3(-.5, -.1, 1));
+            float cast = 0, highest = 34 + clip_box.w / CP;
+            [loop] for (int j = 0; j < 18 && cast < .98; j++) {
+                float h = 2 + (highest - 2) * j / 18, soft = 3 + h * .09;
+                cast = max(cast, ss(soft, -soft, map(g + lean * h)));
+            }
+            float x = dot(g, local(float3(1, 0, 0)));
+            shadow = max(shadow, .2 * cast * ss(73, 58, x));
+            ground = shadow;
         }
-        float x = dot(g, local(float3(1, 0, 0)));
-        shadow = max(shadow, .2 * cast * ss(73, 58, x));
+        shadow = ground;
     }
     if (cov <= 0) return float4(0, 0, 0, shadow);
 
@@ -397,7 +403,7 @@ float4 ink(float4 pixel, float d, float wide, float rim, float alpha) {
     return pixel * (1 - a) + float4(lerp(float3(1, 1, 1), float3(.24, .19, .26), saturate(wide + .5 - d)) * a, a);
 }
 
-float4 ps(float4 at : SV_Position) : SV_Target {
+float4 shade(float2 at) {
     float2 uv = float2(at.x - view.x * .5, view.y * .5 - at.y) / view.z;
     float4 pixel = pet(uv);
     if (dot_at.z > 0) {
@@ -423,4 +429,17 @@ float4 ps(float4 at : SV_Position) : SV_Target {
         pixel = ink(pixel, d * view.z, max(.85 * view.z, .7), max(.7 * view.z, .8), ss(1, .45, sparks.z));
     }
     return pixel;
+}
+
+// Khử răng cưa: mỗi điểm ảnh chia bốn ô. Hai ô chéo nhau gần giống nhau thì khỏi tính hai ô còn lại.
+float4 ps(float4 at : SV_Position) : SV_Target {
+    static const float2 spot[4] = { float2(-.5, -.5), float2(.5, .5), float2(.5, -.5), float2(-.5, .5) };
+    float4 sum = 0, first = 0;
+    [loop] for (int i = 0; i < 4; i++) {
+        float4 one = shade(at.xy * 2 + spot[i]);
+        sum += one;
+        if (i == 0) first = one;
+        else if (i == 1 && all(abs(one - first) < .03)) return sum * .5;
+    }
+    return sum * .25;
 }

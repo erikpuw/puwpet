@@ -8,7 +8,7 @@ use windows::Win32::Graphics::Direct3D::*;
 use windows::Win32::Graphics::Direct3D11::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 
-/// Vẽ lớn gấp đôi rồi thu nhỏ để mép và mắt không bị răng cưa.
+/// `ps` trong cat.hlsl chia mỗi điểm ảnh thành 2x2 ô cho mép và mắt không bị răng cưa.
 const SUPER: u32 = 2;
 
 struct Target {
@@ -19,7 +19,7 @@ struct Target {
 }
 
 pub struct Renderer {
-    device: ID3D11Device,
+    pub(crate) device: ID3D11Device,
     context: ID3D11DeviceContext,
     vs: ID3D11VertexShader,
     ps: ID3D11PixelShader,
@@ -39,7 +39,8 @@ impl Renderer {
                     None,
                     kind,
                     HMODULE::default(),
-                    D3D11_CREATE_DEVICE_SINGLETHREADED,
+                    // Chữ kêu vẽ bằng Direct2D lên cùng tờ hình.
+                    D3D11_CREATE_DEVICE_SINGLETHREADED | D3D11_CREATE_DEVICE_BGRA_SUPPORT,
                     Some(&[D3D_FEATURE_LEVEL_11_0]),
                     D3D11_SDK_VERSION,
                     Some(&mut device),
@@ -96,48 +97,40 @@ impl Renderer {
         Ok(self.target.as_ref().unwrap())
     }
 
-    /// Ghi ảnh BGRA đã nhân sẵn độ trong suốt vào `out`, dòng trên cùng trước.
-    pub fn draw(&mut self, cat: &Animator, pet: Pet, width: u32, height: u32, flat: bool, out: &mut [u8]) -> Result<()> {
-        assert_eq!(out.len(), (width * height * 4) as usize);
-        let size = (width * SUPER, height * SUPER);
-        let mut constants = rig::build(cat, pet, size.0, size.1, flat);
+    /// Vẽ con thú lên `view`, nền trong suốt.
+    pub(crate) fn paint(&self, view: &ID3D11RenderTargetView, cat: &Animator, pet: Pet, width: u32, height: u32, flat: bool) {
+        let mut constants = rig::build(cat, pet, width * SUPER, height * SUPER, flat);
         constants.dot = self.dot;
-        self.target(size)?;
-        let t = self.target.as_ref().unwrap();
         let c = &self.context;
         unsafe {
             c.UpdateSubresource(&self.constants, 0, None, (&raw const constants).cast(), 0, 0);
-            c.OMSetRenderTargets(Some(&[Some(t.view.clone())]), None);
-            c.RSSetViewports(Some(&[D3D11_VIEWPORT { Width: size.0 as f32, Height: size.1 as f32, MaxDepth: 1.0, ..Default::default() }]));
+            c.OMSetRenderTargets(Some(&[Some(view.clone())]), None);
+            c.RSSetViewports(Some(&[D3D11_VIEWPORT { Width: width as f32, Height: height as f32, MaxDepth: 1.0, ..Default::default() }]));
             c.IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
             c.VSSetShader(&self.vs, None);
             c.PSSetShader(&self.ps, None);
             c.PSSetConstantBuffers(0, Some(&[Some(self.constants.clone())]));
             c.Draw(3, 0);
+        }
+    }
+
+    /// Ghi ảnh BGRA đã nhân sẵn độ trong suốt vào `out`, dòng trên cùng trước. Phải chờ card vẽ xong, chỉ dùng cho hình xem trước.
+    pub fn draw(&mut self, cat: &Animator, pet: Pet, width: u32, height: u32, flat: bool, out: &mut [u8]) -> Result<()> {
+        assert_eq!(out.len(), (width * height * 4) as usize);
+        self.target((width, height))?;
+        let t = self.target.as_ref().unwrap();
+        self.paint(&t.view, cat, pet, width, height, flat);
+        let c = &self.context;
+        unsafe {
             c.CopyResource(&t.staging, &t.texture);
             let mut map = D3D11_MAPPED_SUBRESOURCE::default();
             c.Map(&t.staging, 0, D3D11_MAP_READ, 0, Some(&mut map))?;
-            let pitch = map.RowPitch as usize;
-            let source = std::slice::from_raw_parts(map.pData.cast::<u8>(), pitch * size.1 as usize);
-            shrink(source, pitch, width as usize, out);
+            let source = std::slice::from_raw_parts(map.pData.cast::<u8>(), (map.RowPitch * height) as usize);
+            for (to, from) in out.chunks_exact_mut((width * 4) as usize).zip(source.chunks(map.RowPitch as usize)) {
+                to.copy_from_slice(&from[..to.len()]);
+            }
             c.Unmap(&t.staging, 0);
         }
         Ok(())
-    }
-}
-
-fn shrink(source: &[u8], pitch: usize, width: usize, out: &mut [u8]) {
-    const N: usize = SUPER as usize;
-    for (y, row) in out.chunks_exact_mut(width * 4).enumerate() {
-        for (i, value) in row.iter_mut().enumerate() {
-            let (x, channel) = (i / 4 * N, i % 4);
-            let mut sum = 0u32;
-            for dy in 0..N {
-                for dx in 0..N {
-                    sum += source[(y * N + dy) * pitch + (x + dx) * 4 + channel] as u32;
-                }
-            }
-            *value = ((sum + (N * N / 2) as u32) / (N * N) as u32) as u8;
-        }
     }
 }

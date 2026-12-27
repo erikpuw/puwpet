@@ -4,27 +4,27 @@ use crate::pose::Animator;
 use crate::rig;
 use crate::settings::Settings;
 use windows::core::{w, Result, HSTRING};
-use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Direct2D::Common::*;
 use windows::Win32::Graphics::Direct2D::*;
 use windows::Win32::Graphics::DirectWrite::*;
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
-use windows::Win32::Graphics::Gdi::{GdiFlush, HDC};
+use windows::Win32::Graphics::Dxgi::IDXGISurface;
 
 const INK: D2D1_COLOR_F = D2D1_COLOR_F { r: 0.2, g: 0.14, b: 0.12, a: 1.0 };
 const RIM: D2D1_COLOR_F = D2D1_COLOR_F { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
 
 pub struct Voice {
-    target: ID2D1DCRenderTarget,
+    target: ID2D1RenderTarget,
     write: IDWriteFactory,
 }
 
 impl Voice {
-    pub fn new() -> Result<Self> {
+    /// `page` là tờ hình con thú được vẽ lên.
+    pub fn new(page: &IDXGISurface) -> Result<Self> {
         unsafe {
             let factory: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
             let format = D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED };
-            let target = factory.CreateDCRenderTarget(&D2D1_RENDER_TARGET_PROPERTIES { pixelFormat: format, dpiX: 96.0, dpiY: 96.0, ..Default::default() })?;
+            let target = factory.CreateDxgiSurfaceRenderTarget(page, &D2D1_RENDER_TARGET_PROPERTIES { pixelFormat: format, dpiX: 96.0, dpiY: 96.0, ..Default::default() })?;
             target.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
             let write: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
             // Vẽ theo nét thật, không làm tròn vị trí theo điểm ảnh, thì viền mỏng mới đều các phía.
@@ -35,7 +35,7 @@ impl Voice {
     }
 
     /// Viết lên ảnh con thú vừa vẽ. `said` chạy từ 0 tới 1 trong lúc kêu, `scale` là số điểm ảnh trên mỗi đơn vị khung xương.
-    pub fn draw(&self, dc: HDC, (width, height): (u32, u32), scale: f32, cat: &Animator, chosen: Settings, said: f32) -> Result<()> {
+    pub fn draw(&self, (width, height): (u32, u32), scale: f32, cat: &Animator, chosen: Settings, said: f32) -> Result<()> {
         unsafe {
             let (width, height) = (width as f32, height as f32);
             let Settings { pet, language, .. } = chosen;
@@ -66,8 +66,6 @@ impl Voice {
             let y = y.clamp(rim, (height - rim - room.height).max(rim));
             let fade = smooth(0.0, 0.12, said) * smooth(1.0, 0.75, said);
 
-            let bounds = RECT { left: 0, top: 0, right: width as i32, bottom: height as i32 };
-            self.target.BindDC(dc, &bounds)?;
             self.target.BeginDraw();
             let brush = self.target.CreateSolidColorBrush(&RIM, None)?;
             brush.SetOpacity(fade);
@@ -83,7 +81,6 @@ impl Voice {
             brush.SetColor(&INK);
             write(0.0, 0.0);
             self.target.EndDraw(None, None)?;
-            let _ = GdiFlush();
         }
         Ok(())
     }
