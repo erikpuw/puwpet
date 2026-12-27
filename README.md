@@ -4,11 +4,11 @@
 
 <h1 align="center">puwpet</h1>
 
-<p align="center"><b>A small pet that chases your mouse on Windows.</b></p>
+<p align="center"><b>A small 3D pet that chases your mouse on Windows.</b></p>
 
 <p align="center">
-  Four cats and two dogs that run, roll, pounce, sit and nap beside your pointer.<br>
-  Free, open source, written in Rust. The installer is about 1 MB.
+  Four cats and two dogs run, roll, pounce and nap beside your pointer.<br>
+  Free and open source. The installer is about 1 MB.
 </p>
 
 <p align="center"><b>English</b> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.zh.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.th.md">ไทย</a> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=Latest" alt="Latest release" valign="middle"></a></p>
@@ -41,40 +41,37 @@ The installer is not digitally signed, so Windows may ask before opening it. If 
 
 <p align="center"><img src="assets/readme/pets.png" width="720" alt="The six pets, each standing, running, sitting, sleeping, pouncing, rolling and dizzy"></p>
 
-Pick a Siamese, black, orange tabby or tuxedo cat, a Corgi or a Husky. They all know the same moves. The dogs stick their tongues out.
+We drew every pet in 3D, so it turns to face wherever your mouse goes. Pick a Siamese, black, orange tabby or tuxedo cat, a Corgi or a Husky. The dogs stick their tongues out.
 
 ## What it does
 
 | When you | Your pet |
 |---|---|
-| **Move the mouse** | Walks or runs after it, then stops beside it |
-| **Scroll** | Curls up and rolls the way you scroll |
-| **Circle the mouse a few times, or shake it hard** | Gets dizzy and falls over |
-| **Shake the mouse gently** | Squints happily and turns around once |
-| **Click** | Puts a paw on the dot, and a few little lines fly out |
-| **Hold left and drag** | Pounces on the pointer, then holds it with its front paws while its back legs run |
-| **Leave the mouse still** | Sits, stretches, then falls asleep |
-| **Wait for a busy computer** | Sits and waits with you |
+| Move the mouse | Walks or runs after it, then stops beside it |
+| Scroll | Curls up and rolls the way you scroll |
+| Circle the mouse a few times, or shake it hard | Gets dizzy and falls over |
+| Shake the mouse gently | Squints happily and turns around once |
+| Click | Puts a paw on the dot, and a few little lines fly out |
+| Hold left and drag | Pounces on the pointer, then holds it with its front paws while its back legs run |
+| Leave the mouse still | Sits, stretches, then falls asleep |
 
-When your pet stops, it sways its tail. Once it sits, a cat tucks its tail in and a dog keeps wagging. After a while it meows or barks in writing, spelled the way your language spells it.
+When it stops, your pet sways its tail. Leave it sitting for a while and it meows or barks in writing, in your language.
 
 ## Settings
 
-Click the cat icon near the clock to open the settings. Your pet changes as soon as you pick something.
+Click the cat icon near the clock. Your pet changes as soon as you pick something.
 
 <p align="center"><img src="assets/readme/settings-en.png" width="420" alt="The puwpet settings window"></p>
 
-- **Pet and size:** six pets in small, medium or large.
-- **Language:** Vietnamese, English, Simplified Chinese, Korean, Japanese or Thai.
-- **Turn the pointer into a dot:** on by default. The white arrow becomes a small black dot. Turn it off or quit puwpet to get the arrow back.
-- **Flat shading:** makes your pet look like a flat drawing.
-- **Start with Windows:** your pet is there every time you log in.
+Pets come in three sizes, and puwpet speaks Vietnamese, English, Simplified Chinese, Korean, Japanese and Thai.
+
+Your pointer becomes a small black dot. To keep the white arrow, turn off "Turn the pointer into a dot". "Flat shading" gives your pet a flatter, cartoon look.
 
 ## Good to know
 
-- Your pet never blocks your clicks. Anything under it still works.
-- When a game, video or slideshow fills the screen, your pet hides and your normal pointer returns.
-- Right-click the cat icon near the clock to quit.
+- You can still click anything under your pet.
+- Your pet hides during fullscreen games and videos, and your normal pointer comes back.
+- To quit, right-click the cat icon near the clock.
 - puwpet does not use the internet.
 
 ## Build

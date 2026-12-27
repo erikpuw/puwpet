@@ -4,11 +4,11 @@
 
 <h1 align="center">puwpet</h1>
 
-<p align="center"><b>Thú cưng nhỏ chạy theo chuột trên Windows.</b></p>
+<p align="center"><b>Thú cưng 3D nhỏ xíu, chạy theo chuột trên Windows.</b></p>
 
 <p align="center">
-  Bốn chú mèo và hai chú chó biết chạy, lăn, vồ mồi, ngồi chơi và ngủ cạnh chuột của bạn.<br>
-  Miễn phí, mã nguồn mở, viết bằng Rust. Bộ cài khoảng 1 MB.
+  Bốn chú mèo, hai chú chó, biết chạy, lăn, vồ mồi rồi ngủ khì cạnh chuột.<br>
+  Miễn phí, mã nguồn mở. Bộ cài khoảng 1 MB.
 </p>
 
 <p align="center"><a href="README.md">English</a> · <b>Tiếng Việt</b> · <a href="README.zh.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.th.md">ไทย</a> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=Mới%20nhất" alt="Bản phát hành mới nhất" valign="middle"></a></p>
@@ -41,39 +41,36 @@ Bộ cài chưa có chữ ký số nên Windows có thể hỏi lại. Nếu th�
 
 <p align="center"><img src="assets/readme/pets.png" width="720" alt="Sáu thú cưng lúc đứng, chạy, ngồi, ngủ, vồ mồi, lăn và chóng mặt"></p>
 
-Có mèo Xiêm, mèo đen, mèo cam, mèo bò sữa, chó Corgi và chó Husky. Con nào cũng biết đủ các động tác. Hai con chó còn biết lè lưỡi.
+Con nào cũng được vẽ 3D, chuột đi hướng nào thì quay người theo hướng đó. Bạn chọn mèo Xiêm, mèo đen, mèo cam, mèo bò sữa, chó Corgi hoặc chó Husky. Hai chú chó còn biết lè lưỡi.
 
 ## Thú cưng làm gì
 
 | Khi bạn | Thú cưng |
 |---|---|
-| **Di chuyển chuột** | Đi hoặc chạy theo, rồi dừng cạnh chuột |
-| **Cuộn chuột** | Cuộn tròn và lăn theo chiều cuộn |
-| **Xoay chuột nhiều vòng, hoặc lắc thật nhanh** | Chóng mặt rồi lăn đùng ra |
-| **Lắc chuột nhẹ** | Lim dim mắt, xoay một vòng |
-| **Bấm chuột** | Đặt chân lên chấm, bắn ra mấy vạch nhỏ |
-| **Giữ chuột trái và kéo** | Nhảy vồ lấy chuột, rồi hai chân trước giữ chặt, hai chân sau chạy theo |
-| **Để yên chuột** | Ngồi xuống, vươn vai, rồi ngủ |
-| **Chờ máy đang bận** | Ngồi chờ cùng bạn |
+| Di chuyển chuột | Đi hoặc chạy theo, rồi dừng cạnh chuột |
+| Cuộn chuột | Cuộn tròn và lăn theo chiều cuộn |
+| Xoay chuột nhiều vòng, hoặc lắc thật nhanh | Chóng mặt rồi lăn đùng ra |
+| Lắc chuột nhẹ | Lim dim mắt, xoay một vòng |
+| Bấm chuột | Đặt chân lên chấm, bắn ra mấy vạch nhỏ |
+| Giữ chuột trái và kéo | Nhảy vồ lấy chuột, rồi hai chân trước giữ chặt, hai chân sau chạy theo |
+| Để yên chuột | Ngồi xuống, vươn vai, rồi ngủ |
 
-Đứng lại thì thú cưng lắc đuôi. Ngồi xuống thì mèo xếp đuôi, còn chó vẫn quẩy đuôi. Ngồi một lúc, mèo kêu và chó sủa bằng chữ, viết theo ngôn ngữ bạn chọn.
+Đứng lại thì thú cưng lắc đuôi. Ngồi lâu, nó kêu một tiếng bằng chữ, theo ngôn ngữ bạn chọn.
 
 ## Cài đặt
 
-Bấm vào biểu tượng mèo ở góc đồng hồ để mở cài đặt. Đổi gì thì thú cưng đổi theo ngay.
+Bấm vào biểu tượng mèo ở góc đồng hồ. Đổi gì thì thú cưng đổi theo ngay.
 
 <p align="center"><img src="assets/readme/settings-vi.png" width="420" alt="Cửa sổ cài đặt của puwpet"></p>
 
-- **Thú cưng và kích thước:** sáu con, cỡ nhỏ, vừa hoặc lớn.
-- **Ngôn ngữ:** Việt, Anh, Trung giản thể, Hàn, Nhật hoặc Thái.
-- **Đổi chuột thành dấu chấm:** bật sẵn. Mũi tên trắng thành chấm đen nhỏ. Tắt mục này hoặc thoát puwpet thì mũi tên trở lại.
-- **Tô phẳng:** thú cưng trông như hình vẽ phẳng.
-- **Chạy cùng Windows:** mở máy là có thú cưng.
+Thú cưng có ba cỡ. Ứng dụng có tiếng Việt, Anh, Trung giản thể, Hàn, Nhật và Thái.
+
+Mũi tên chuột được đổi thành chấm đen nhỏ. Thích mũi tên cũ thì tắt "Đổi chuột thành dấu chấm". Bật "Tô phẳng" thì thú cưng trông giống hình hoạt hình hơn.
 
 ## Nên biết
 
-- Thú cưng không cản việc bấm chuột. Bạn vẫn bấm được mọi thứ nằm dưới nó.
-- Khi bạn chơi game, xem phim hoặc trình chiếu toàn màn hình, thú cưng tạm ẩn và con trỏ gốc trở lại.
+- Thú cưng đứng đâu, bạn vẫn bấm được thứ nằm dưới nó.
+- Chơi game hay xem phim toàn màn hình thì thú cưng tự ẩn, mũi tên chuột trở lại.
 - Muốn thoát, bấm chuột phải vào biểu tượng mèo ở góc đồng hồ.
 - puwpet không dùng mạng.
 
