@@ -68,6 +68,7 @@ fn run() -> Result<()> {
             return Ok(());
         }
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)?;
+        run_at_full_speed();
         settings::load();
         // Lỗi giữa chừng cũng phải trả con trỏ lại.
         let report = std::panic::take_hook();
@@ -210,6 +211,17 @@ fn run() -> Result<()> {
             next = now + Duration::from_micros(pause);
         }
     }
+}
+
+/// Windows hãm ứng dụng không có cửa sổ đang dùng, làm hình về trễ cả trăm mili giây và con thú chạy giật.
+/// Bản Windows cũ không có chế độ hãm này thì báo lỗi, bỏ qua được.
+unsafe fn run_at_full_speed() {
+    let state = PROCESS_POWER_THROTTLING_STATE {
+        Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+        StateMask: 0,
+    };
+    let _ = SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, (&raw const state).cast(), size_of_val(&state) as u32);
 }
 
 /// Nghe con lăn và nút bấm dù chuột đang ở ứng dụng khác; `None` thì thôi nghe.
