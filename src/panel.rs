@@ -45,6 +45,7 @@ const INK: u32 = 0x3B2A23;
 const BLUE: u32 = 0x1F66B5;
 const BLUE_SOFT: u32 = 0xE6F1FC;
 const OFF: u32 = 0x8A7A6D;
+const FAINT: u32 = 0x75665A;
 
 static OPENING: AtomicBool = AtomicBool::new(false);
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
@@ -216,7 +217,7 @@ struct Style {
     size: f32,
     bold: bool,
     ink: u32,
-    centered: bool,
+    align: DWRITE_TEXT_ALIGNMENT,
 }
 
 impl Panel {
@@ -280,9 +281,7 @@ impl Panel {
         )?;
         format.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
         format.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
-        if style.centered {
-            format.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER)?;
-        }
+        format.SetTextAlignment(style.align)?;
         let text: Vec<u16> = text.encode_utf16().collect();
         self.target.DrawText(&text, &format, &area, &self.brush(style.ink)?, D2D1_DRAW_TEXT_OPTIONS_CLIP, DWRITE_MEASURING_MODE_NATURAL);
         Ok(())
@@ -302,8 +301,11 @@ impl Panel {
         let language = settings::current().language;
         for (text, y, size) in [(Text::ChoosePet, 12, 18.0), (Text::Size, 336, 14.0), (Text::Language, 416, 14.0)] {
             let area = self.round(LEFT as f32, y as f32, 500.0, if size > 15.0 { 32.0 } else { 24.0 }, 0.0, 0.0).rect;
-            self.text(language.text(text), area, Style { language, size, bold: true, ink: INK, centered: false })?;
+            self.text(language.text(text), area, Style { language, size, bold: true, ink: INK, align: DWRITE_TEXT_ALIGNMENT_LEADING })?;
         }
+        // Số phiên bản ở góc phải, thẳng mép phải của các ô bên dưới.
+        let area = self.round((LEFT + 2 * COLUMN) as f32, 12.0, CARD.0 as f32 - 3.0, 32.0, 0.0, 0.0).rect;
+        self.text(concat!("v", env!("CARGO_PKG_VERSION")), area, Style { language, size: 12.0, bold: false, ink: FAINT, align: DWRITE_TEXT_ALIGNMENT_TRAILING })?;
         self.target.EndDraw(None, None)
     }
 
@@ -334,7 +336,7 @@ impl Panel {
         let is_language = (LANGUAGES..AUTOSTART).contains(&id);
         let language = if is_language { Language::ALL[(id - LANGUAGES) as usize] } else { s.language };
         let name = label(id, s.language);
-        let mut style = Style { language, size: if is_language { 13.0 } else { 14.0 }, bold: on || id == DONE, ink: if id == DONE { CARD_FILL } else { INK }, centered: true };
+        let mut style = Style { language, size: if is_language { 13.0 } else { 14.0 }, bold: on || id == DONE, ink: if id == DONE { CARD_FILL } else { INK }, align: DWRITE_TEXT_ALIGNMENT_CENTER };
         let mut area = self.round(4.0, 0.0, w - 8.0, h, 0.0, 0.0).rect;
         if (PETS..SIZES).contains(&id) {
             let left = (w - PICTURE.0 as f32) / 2.0;
@@ -347,7 +349,7 @@ impl Panel {
             t.FillRoundedRectangle(&self.round(8.0, 12.0, 38.0, 20.0, 0.0, 10.0), &self.brush(if on { BLUE } else { OFF })?);
             t.FillRoundedRectangle(&self.round(if on { 29.0 } else { 11.0 }, 15.0, 14.0, 14.0, 0.0, 7.0), &self.brush(CARD_FILL)?);
             area.left = 56.0 * self.scale;
-            style.centered = false;
+            style.align = DWRITE_TEXT_ALIGNMENT_LEADING;
             style.bold = false;
         }
         self.text(name, area, style)?;
