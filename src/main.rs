@@ -9,10 +9,10 @@ use puwpet::settings;
 use puwpet::{fullscreen, panel};
 use std::cell::RefCell;
 use std::time::{Duration, Instant};
-use windows::core::{w, Result, HSTRING, PCWSTR};
+use windows::core::{s, w, Result, HSTRING, PCWSTR};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
@@ -94,6 +94,7 @@ fn run() -> Result<()> {
         )?;
         // Thiếu dòng này thì cửa sổ cho bấm xuyên qua không hiện hình.
         SetLayeredWindowAttributes(window, COLORREF(0), 255, LWA_ALPHA)?;
+        stay_out_of_glass(window);
         listen_to_mouse(Some(window))?;
 
         let mut pointer = POINT::default();
@@ -231,6 +232,25 @@ unsafe fn run_at_full_speed() {
         StateMask: 0,
     };
     let _ = SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, (&raw const state).cast(), size_of_val(&state) as u32);
+}
+
+/// Lớp kính của puwbar và puw-notch chụp màn hình phía sau (Desktop Duplication) rồi vẽ lại, nên con thú đứng trên kính sẽ hiện thêm bóng trong kính.
+/// Cờ này chỉ ẩn con thú khỏi kiểu chụp đó. Hàm không có trong tài liệu của Windows; Windows từ chối thì con thú vẫn chạy như cũ.
+unsafe fn stay_out_of_glass(window: HWND) {
+    const WCA_EXCLUDED_FROM_DDA: u32 = 24;
+    #[repr(C)]
+    struct Attribute {
+        kind: u32,
+        value: *mut i32,
+        size: usize,
+    }
+    type Set = unsafe extern "system" fn(HWND, *mut Attribute) -> i32;
+    let Some(set) = GetModuleHandleW(w!("user32.dll")).ok().and_then(|user| GetProcAddress(user, s!("SetWindowCompositionAttribute"))) else {
+        return;
+    };
+    let set: Set = std::mem::transmute(set);
+    let mut on = 1;
+    set(window, &mut Attribute { kind: WCA_EXCLUDED_FROM_DDA, value: &mut on, size: size_of::<i32>() });
 }
 
 /// Nghe con lăn và nút bấm dù chuột đang ở ứng dụng khác; `None` thì thôi nghe.
