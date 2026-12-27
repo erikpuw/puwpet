@@ -1,0 +1,96 @@
+<p align="center">
+  <img src="assets/icon.svg" width="96" alt="puwpet 아이콘">
+</p>
+
+<h1 align="center">puwpet</h1>
+
+<p align="center"><b>Windows에서 마우스를 쫓아다니는 작은 펫.</b></p>
+
+<p align="center">
+  고양이 네 마리와 강아지 두 마리가 포인터 옆에서 달리고, 구르고, 덮치고, 앉아서 잡니다.<br>
+  무료 오픈 소스이며 Rust로 만들었습니다. 설치 파일은 약 1 MB입니다.
+</p>
+
+<p align="center"><a href="README.md">English</a> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.zh.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <b>한국어</b> · <a href="README.th.md">ไทย</a> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=최신%20버전" alt="최신 릴리스" valign="middle"></a></p>
+
+<p align="center"><img src="assets/readme/tour.webp" width="100%" alt="샴고양이와 허스키가 포인터를 쫓아 달리고, 구르고, 덮치고, 어지러워 넘어진 뒤 앉아서 잠드는 모습"></p>
+
+<p align="center"><sub>왼쪽은 샴고양이, 오른쪽은 허스키입니다. 같은 마우스를 따라갑니다.</sub></p>
+
+> **반드시 제작자의 저장소에서만 내려받으세요.** puwpet은 [github.com/erikpuw/puwpet](https://github.com/erikpuw/puwpet)에서만 배포합니다. 다른 사이트의 파일은 변경되었을 수 있습니다.
+
+[설치](#설치) · [펫](#펫) · [할 수 있는 일](#할-수-있는-일) · [설정](#설정) · [알아 두기](#알아-두기) · [직접 빌드](#직접-빌드)
+
+## 설치
+
+1. [최신 릴리스](https://github.com/erikpuw/puwpet/releases/latest)에서 `puwpet-setup-v*-x64.exe` 파일을 내려받아 엽니다.
+2. 오른쪽 위에서 언어를 고릅니다.
+3. 폴더, 바로 가기, Windows와 함께 시작할지를 고릅니다.
+4. **설치**를 누른 다음 **완료**를 누릅니다.
+
+64비트 Windows 10 또는 11이 필요합니다. 새 버전은 그대로 덮어 설치하면 되고 설정은 남습니다. 제거하려면 Windows 설정에서 앱 목록을 여세요.
+
+<details>
+<summary>Windows 경고가 나타나나요?</summary>
+
+설치 파일에 디지털 서명이 없어 Windows가 먼저 물어볼 수 있습니다. "Windows의 PC 보호" 화면이 나오면 **추가 정보**를 누른 다음 **실행**을 누르세요.
+
+</details>
+
+## 펫
+
+<p align="center"><img src="assets/readme/pets.png" width="720" alt="여섯 펫이 서기, 달리기, 앉기, 잠자기, 덮치기, 구르기, 어지러워하기를 하는 모습"></p>
+
+샴고양이, 검은 고양이, 치즈 고양이, 턱시도 고양이, 웰시코기, 허스키 중에서 고를 수 있습니다. 모두 같은 동작을 하며, 강아지는 혀도 내밉니다.
+
+## 할 수 있는 일
+
+| 이렇게 하면 | 펫은 |
+|---|---|
+| **마우스를 움직이면** | 걷거나 달려서 따라온 뒤 옆에 멈춥니다 |
+| **스크롤하면** | 몸을 말고 그 방향으로 구릅니다 |
+| **마우스를 여러 번 돌리거나 세게 흔들면** | 어지러워 넘어집니다 |
+| **마우스를 살살 흔들면** | 기분 좋게 눈을 가늘게 뜨고 한 바퀴 돕니다 |
+| **클릭하면** | 점에 앞발을 올리고 작은 선이 튑니다 |
+| **왼쪽 버튼을 누른 채 끌면** | 포인터를 덮친 뒤 앞발로 잡고 뒷발로 달립니다 |
+| **마우스를 가만히 두면** | 앉아서 기지개를 켜고 잠이 듭니다 |
+| **컴퓨터 작업을 기다리면** | 앉아서 함께 기다립니다 |
+
+멈추면 꼬리를 흔듭니다. 앉으면 고양이는 꼬리를 접고 강아지는 계속 흔듭니다. 조금 지나면 고른 언어의 글자로 소리를 냅니다.
+
+## 설정
+
+시계 옆의 고양이 아이콘을 누르면 설정이 열립니다. 고르는 즉시 펫이 바뀝니다.
+
+<p align="center"><img src="assets/readme/settings-en.png" width="420" alt="puwpet 설정 창"></p>
+
+- **펫과 크기:** 여섯 마리, 작게, 보통, 크게.
+- **언어:** 베트남어, 영어, 중국어 간체, 한국어, 일본어, 태국어.
+- **마우스 포인터를 점으로 바꾸기:** 처음부터 켜져 있습니다. 흰 화살표가 작은 검은 점이 됩니다. 끄거나 puwpet을 종료하면 화살표로 돌아옵니다.
+- **평면 채색:** 펫이 평면 그림처럼 보입니다.
+- **Windows 시작 시 실행:** 로그인할 때마다 펫이 나타납니다.
+
+## 알아 두기
+
+- 펫은 클릭을 막지 않습니다. 아래에 있는 것도 그대로 쓸 수 있습니다.
+- 게임, 영상, 슬라이드를 전체 화면으로 보면 펫이 숨고 원래 포인터가 돌아옵니다.
+- 종료하려면 시계 옆의 고양이 아이콘을 오른쪽 클릭하세요.
+- puwpet은 인터넷을 사용하지 않습니다.
+
+## 직접 빌드
+
+[Rust](https://rustup.rs)가 필요합니다. 다음 명령은 `dist`에 설치 파일을 만듭니다.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/package.ps1
+```
+
+설치하지 않고 써 보려면 `cargo run --release`를 실행하세요.
+
+## 라이선스
+
+[MIT](LICENSE). 사용한 라이브러리는 [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md)에 있습니다.
+
+## 감사의 말
+
+마우스를 따라다니는 펫이라는 생각과 많은 동작은 [PetCursor](https://github.com/DivXPro/PetCursor)와 [cat-cursor](https://github.com/brocketdesign/cat-cursor)에서 얻었습니다. 그림과 코드는 puwpet의 것입니다. 두 프로젝트는 puwpet과 관련이 없습니다.

@@ -1,75 +1,95 @@
-# puwpet
+<p align="center">
+  <img src="assets/icon.svg" width="96" alt="puwpet icon">
+</p>
 
-<img src="assets/icon.ico" width="96" alt="puwpet icon">
+<h1 align="center">puwpet</h1>
 
-**English** · [Tiếng Việt](README.vi.md)
+<p align="center"><b>A small pet that chases your mouse on Windows.</b></p>
 
-A small pet that chases your mouse around the Windows desktop. There are four cats and two dogs.
+<p align="center">
+  Four cats and two dogs that run, roll, pounce, sit and nap beside your pointer.<br>
+  Free, open source, written in Rust. The installer is about 1 MB.
+</p>
 
-![The pets and their moves](thiet-ke/thu-cung.png)
+<p align="center"><b>English</b> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.zh.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.th.md">ไทย</a> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=Latest" alt="Latest release" valign="middle"></a></p>
+
+<p align="center"><img src="assets/readme/tour.webp" width="100%" alt="A Siamese cat and a Husky chase the pointer, roll, pounce on it, fall over dizzy, then sit and fall asleep"></p>
+
+<p align="center"><sub>The Siamese on the left and the Husky on the right, both following the same mouse.</sub></p>
+
+> **Download only from the author.** puwpet is released only at [github.com/erikpuw/puwpet](https://github.com/erikpuw/puwpet). Copies from other sites may have been modified.
+
+[Install](#install) · [Pets](#pets) · [What it does](#what-it-does) · [Settings](#settings) · [Good to know](#good-to-know) · [Build](#build)
 
 ## Install
 
-You need Windows 10 or 11.
-
-1. Download the `puwpet-setup` file from [Releases](../../releases) and open it.
+1. Get `puwpet-setup-v*-x64.exe` from [Latest Release](https://github.com/erikpuw/puwpet/releases/latest) and open it.
 2. Pick your language in the top right corner.
 3. Choose the folder, the shortcuts and whether puwpet starts with Windows.
-4. Click "Install", then "Finish".
+4. Click **Install**, then **Finish**.
 
-Installing a newer version over an old one keeps the pet and size you picked.
+You need 64-bit Windows 10 or 11. A new version installs over the old one and keeps your settings. To remove puwpet, open the apps list in Windows Settings.
 
-To remove it, open the apps list in Windows Settings and choose puwpet.
+<details>
+<summary>Windows shows a warning?</summary>
 
-The installer is not digitally signed, so Windows may ask you to confirm before opening it.
+The installer is not digitally signed, so Windows may ask before opening it. If you see "Windows protected your PC", click **More info**, then **Run anyway**.
+
+</details>
+
+## Pets
+
+<p align="center"><img src="assets/readme/pets.png" width="720" alt="The six pets, each standing, running, sitting, sleeping, pouncing, rolling and dizzy"></p>
+
+Pick a Siamese, black, orange tabby or tuxedo cat, a Corgi or a Husky. They all know the same moves. The dogs stick their tongues out.
+
+## What it does
+
+| When you | Your pet |
+|---|---|
+| **Move the mouse** | Walks or runs after it, then stops beside it |
+| **Scroll** | Curls up and rolls the way you scroll |
+| **Circle the mouse a few times, or shake it hard** | Gets dizzy and falls over |
+| **Shake the mouse gently** | Squints happily and turns around once |
+| **Click** | Puts a paw on the dot, and a few little lines fly out |
+| **Hold left and drag** | Pounces on the pointer, then holds it with its front paws while its back legs run |
+| **Leave the mouse still** | Sits, stretches, then falls asleep |
+| **Wait for a busy computer** | Sits and waits with you |
+
+When your pet stops, it sways its tail. Once it sits, a cat tucks its tail in and a dog keeps wagging. After a while it meows or barks in writing, spelled the way your language spells it.
 
 ## Settings
 
-You start with a medium Siamese cat. To change it, click the cat icon near the clock. Your pet changes as soon as you pick something.
+Click the cat icon near the clock to open the settings. Your pet changes as soon as you pick something.
 
-![Settings window](thiet-ke/cai-dat-en.png)
+<p align="center"><img src="assets/readme/settings-en.png" width="420" alt="The puwpet settings window"></p>
 
-- Pick a Siamese, black, orange tabby or tuxedo cat, a Corgi or a Husky. The dogs stick their tongues out.
-- Pick small, medium or large. Large still sits neatly beside the pointer.
-- Use Vietnamese, English, Simplified Chinese, Korean, Japanese or Thai.
-- "Turn the pointer into a dot" is on by default, so the white arrow becomes a small black dot with a white ring. Turn it off or quit puwpet to get the arrow back.
-- Turn on "Flat shading" if you like your pet to look like a flat drawing. The pictures in the window change too, so you can see it first.
-- Turn on "Start with Windows" if you want your pet there every time you log in.
+- **Pet and size:** six pets in small, medium or large.
+- **Language:** Vietnamese, English, Simplified Chinese, Korean, Japanese or Thai.
+- **Turn the pointer into a dot:** on by default. The white arrow becomes a small black dot. Turn it off or quit puwpet to get the arrow back.
+- **Flat shading:** makes your pet look like a flat drawing.
+- **Start with Windows:** your pet is there every time you log in.
 
-## What the cat does
+## Good to know
 
-| When you | The cat |
-|---|---|
-| Move the mouse | Walks or runs after it, then stops beside it |
-| Scroll | Curls up and rolls the way you scroll |
-| Circle the mouse a few times, or shake it hard | Gets dizzy and falls over |
-| Shake the mouse gently | Squints happily and turns around once |
-| Click left, right or middle | Puts a paw on the dot, and a few little lines fly out |
-| Hold left and drag | Pounces on the pointer like prey, then holds it with its front paws while its back legs run |
-| Leave the mouse still | Sits, stretches, then falls asleep with z's floating up |
-| Wait for a busy computer | Sits and sways with you |
+- Your pet never blocks your clicks. Anything under it still works.
+- When a game, video or slideshow fills the screen, your pet hides and your normal pointer returns.
+- Right-click the cat icon near the clock to quit.
+- puwpet does not use the internet.
 
-When a game, video or slideshow fills the screen, the cat hides and your normal pointer returns. The cat comes back when you leave full screen.
+## Build
 
-Your pet sways its tail when it stops. Once it sits, a cat tucks its tail in and a dog keeps wagging. After sitting for a while it meows or barks in writing, spelled the way your chosen language spells it.
-
-The cat never blocks your clicks. Anything under it still works.
-
-Right-click the cat icon near the clock to open the settings or quit.
-
-## Build it yourself
-
-You need Rust. This puts the installer in `dist`:
+You need [Rust](https://rustup.rs). This puts the installer in `dist`:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/package.ps1
 ```
 
-To try puwpet without installing it, use `cargo run --release`.
+To try puwpet without installing it, run `cargo run --release`.
 
 ## License
 
-puwpet is free under the [MIT License](LICENSE). The libraries it uses are listed in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+[MIT](LICENSE). The libraries it uses are listed in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
 
 ## Credits
 

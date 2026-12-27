@@ -1,11 +1,8 @@
 /target
 /dist
 
-# Hình nháp, chỉ giữ hình README dùng
-/thiet-ke/*
-!/thiet-ke/thu-cung.png
-!/thiet-ke/cai-dat-en.png
-!/thiet-ke/cai-dat-vi.png
+# Hình nháp
+/thiet-ke
 
 # Khóa ký số
 *.pfx
