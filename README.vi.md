@@ -49,11 +49,13 @@ Con nào cũng được vẽ 3D, chuột đi hướng nào thì quay người th
 |---|---|
 | Di chuyển chuột | Đi hoặc chạy theo, rồi dừng cạnh chuột |
 | Cuộn chuột | Cuộn tròn và lăn theo chiều cuộn |
-| Xoay chuột nhiều vòng, hoặc lắc thật nhanh | Chóng mặt rồi lăn đùng ra |
+| Xoay chuột nhiều vòng, hoặc lắc thật nhanh | Chóng mặt rồi lăn đùng ra, sao bay quanh đầu |
 | Lắc chuột nhẹ | Lim dim mắt, xoay một vòng |
 | Bấm chuột | Đặt chân lên chấm, bắn ra mấy vạch nhỏ |
 | Giữ chuột trái và kéo | Nhảy vồ lấy chuột, rồi hai chân trước giữ chặt, hai chân sau chạy theo |
 | Gõ phím | Ngồi xuống, lấy bàn phím nhỏ ra gõ theo |
+| Giữ phím Ctrl | Đứng yên cho bạn vuốt ve |
+| Giữ Ctrl và rê chuột vuốt lên mình nó | Dụi đầu, tim bay lên. Vuốt thêm một lúc thì nằm ngửa cho xoa bụng |
 | Để yên chuột | Ngồi xuống, vươn vai, rồi ngủ |
 
 Đứng lại thì thú cưng lắc đuôi. Ngồi lâu, nó kêu một tiếng trong bong bóng thoại nhỏ, theo ngôn ngữ bạn chọn.

@@ -109,6 +109,10 @@ impl Language {
             ["meo~", "meow~", "喵~", "야옹~", "ニャー~", "เหมียว~"]
         })
     }
+    /// Tiếng mèo rừ khi được vuốt.
+    pub fn purr(self) -> &'static str {
+        self.pick(["rừ rừ~", "purr~", "呼噜~", "골골~", "ゴロゴロ~", "ครืดๆ~"])
+    }
     pub fn size(self, size: Size) -> &'static str {
         self.pick(match size {
             Size::Small => ["Nhỏ", "Small", "小", "작게", "小", "เล็ก"],

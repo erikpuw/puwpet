@@ -2,8 +2,9 @@
 use crate::follow::GROUND;
 use crate::math::{smooth, V3};
 use crate::pet::{Pet, Shape, COLORS};
-use crate::pose::{Act, Animator, Eyes, Pose, DESK, SPINE, TAIL};
-use std::f32::consts::PI;
+use crate::pose::{Act, Animator, Eyes, Heart, Pose, DESK, HEARTS, SPINE, TAIL};
+use crate::render::SUPER;
+use std::f32::consts::{PI, TAU};
 
 const LEGS: usize = 5;
 /// Ba sợi mỗi bên, mỗi sợi là đường cong qua ba điểm.
@@ -50,8 +51,10 @@ pub struct Constants {
     /// Vạch bắn ra khi vỗ: tâm, độ xa 0..1 (0 là không có), hướng.
     sparks: F4,
     pub dot: F4,
-    /// Bàn phím nhỏ: hiện ra bao nhiêu (0 là không có), nằm trước thân bao xa.
+    /// Bàn phím nhỏ: hiện ra bao nhiêu (0 là không có), nằm trước thân bao xa. Số thứ ba: `charms` là sao (1) hay tim (0).
     desk: F4,
+    /// Tim khi được vuốt hoặc sao khi choáng: vị trí, cỡ, độ đậm (âm là nằm sau con thú).
+    charms: [F4; HEARTS],
 }
 
 /// Khoảng cách từ tâm khung vẽ xuống chân mèo, theo đơn vị khung xương.
@@ -76,6 +79,8 @@ fn fitted(pose: &Pose, shape: &Shape) -> Pose {
     let standing = smooth(17.5, 25.0, p.spine[0].2);
     let drop = V3(0.0, 0.0, -shape.drop * standing);
     let back = V3(-shape.long * standing, 0.0, 0.0);
+    // Nằm ngửa thì hạ về phía bụng lại thành nhấc khỏi đất, nên bù lại cho lưng sát bóng.
+    p.lift += shape.drop * standing * p.tip.cos().min(0.0);
     for (i, v) in p.spine.iter_mut().enumerate() {
         *v = *v + drop + back * (1.0 - i as f32 / (SPINE - 1) as f32);
     }
@@ -215,6 +220,8 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat
         }
     }
     let mode = cat.eyes();
+    let top = on_screen(place(p, p.head));
+    let stars = cat.act() == Act::Fall;
     // Còn hé rất ít thì coi như ngậm, khỏi tính khoang miệng.
     let ajar = |v: f32| if v > 0.03 { v } else { 0.0 };
     // Mắt đặt trên mặt sọ và nhìn thẳng ra theo độ cong ở chỗ đó.
@@ -251,10 +258,11 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat
         coat: pet.colors(),
         nose: shape.nose,
         whiskers,
-        letters: letters(cat, on_screen(place(p, p.head))),
+        letters: letters(cat, top),
         sparks: sparks(cat),
         dot: [0.0; 4],
-        desk: [desk, DESK, 0.0, 0.0],
+        desk: [desk, DESK, if stars { 1.0 } else { 0.0 }, 0.0],
+        charms: if stars { dizzy_stars(cat.t, top, scale / SUPER as f32) } else { cat.hearts.map(|h| heart(h, (width as f32 / scale / 2.0, height as f32 / scale / 2.0))) },
     }
 }
 
@@ -268,6 +276,12 @@ fn on_screen(v: V3, facing: f32) -> (f32, f32) {
 pub fn head(cat: &Animator, pet: Pet) -> (f32, f32) {
     let p = &fitted(&cat.pose, pet.shape());
     on_screen(place(p, p.head), cat.facing())
+}
+
+/// Hông, ngực và đầu trong khung vẽ, để biết tay có đang chạm vào người không.
+pub fn body(cat: &Animator) -> [(f32, f32); 3] {
+    let p = &cat.pose;
+    [p.spine[0], p.spine[SPINE - 1], p.head].map(|v| on_screen(place(p, v), cat.facing()))
 }
 
 /// Chỗ bàn chân chạm chuột trong khung vẽ.
@@ -284,6 +298,35 @@ fn sparks(cat: &Animator) -> F4 {
         }
         _ => [0.0; 4],
     }
+}
+
+/// Tim bật ra, bay lên đung đưa rồi tan. `half` là nửa rộng và nửa cao của khung vẽ, tới gần mép thì tim mờ đi chứ không bị cắt.
+fn heart(h: Heart, half: (f32, f32)) -> F4 {
+    let k = h.age / Heart::LIFE;
+    if k >= 1.0 {
+        return [0.0; 4];
+    }
+    let pop = 0.55 + 0.45 * smooth(0.0, 0.18, k) + 0.12 * (PI * smooth(0.05, 0.3, k)).sin();
+    let (x, y) = (h.x + 4.0 * (k * 6.0 + h.size).sin(), h.y + 32.0 * k);
+    let inside = smooth(8.0, 20.0, (half.0 - x.abs()).min(half.1 - y.abs()));
+    [x, y, h.size * pop, smooth(0.0, 0.12, k) * smooth(1.0, 0.65, k) * inside]
+}
+
+/// Sao bay vòng quanh đầu từ lúc loạng choạng tới khi tỉnh. `scale` là số điểm ảnh thật trên mỗi đơn vị khung xương.
+fn dizzy_stars(t: f32, (x, y): (f32, f32), scale: f32) -> [F4; HEARTS] {
+    // Con thú nhỏ thì bớt sao cho khỏi rối.
+    let count = if scale < 0.6 { 3 } else if scale < 0.8 { 4 } else { 5 };
+    let show = smooth(0.1, 0.5, t) * smooth(3.05, 2.7, t);
+    // Nằm xuống thì vòng sao nâng lên cho khỏi che mắt.
+    let above = 19.0 + 15.0 * smooth(0.85, 1.15, t) * smooth(2.7, 2.3, t);
+    std::array::from_fn(|i| {
+        if i >= count {
+            return [0.0; 4];
+        }
+        let (near, side) = (t * 5.2 + i as f32 * TAU / count as f32).sin_cos();
+        let shown = if near < 0.0 { -0.85 } else { 1.0 } * show;
+        [x + 25.0 * side, y + above - 8.0 * near - 2.0 * (t * 7.0).sin(), 4.9 + 0.9 * near, shown]
+    })
 }
 
 /// Chữ z mọc từ đầu, bay chéo lên, to dần rồi tan. Mỗi chữ gồm vị trí, cỡ và độ đậm.
@@ -348,5 +391,23 @@ mod tests {
                 assert!(seen > 600, "phải thấy chữ bay liên tục");
             }
         }
+    }
+
+    /// Thân thấp nhất cách mặt đất bao xa khi đang ngã ngửa.
+    fn lying(pet: Pet) -> f32 {
+        let mut cat = Animator::new(-2.8);
+        cat.dog = pet.is_dog();
+        cat.play(Act::Fall, true);
+        for _ in 0..96 {
+            cat.step(1.0 / 60.0);
+        }
+        let p = &fitted(&cat.pose, pet.shape());
+        (0..SPINE).map(|i| place(p, p.spine[i]).2 - p.radius[i]).fold(f32::MAX, f32::min)
+    }
+
+    #[test]
+    fn chan_ngan_nam_ngua_van_sat_dat_nhu_chan_dai() {
+        let (corgi, husky) = (lying(Pet::Corgi), lying(Pet::Husky));
+        assert!((corgi - husky).abs() < 1.0, "Corgi {corgi}, Husky {husky}");
     }
 }

@@ -289,3 +289,65 @@ fn dang_go_ma_chuot_di_thi_chay_theo() {
     let seen = drive(&mut c, 1.0, |t| (500.0 + 900.0 * t, 500.0));
     assert!(seen.contains(&Act::Run), "{seen:?}");
 }
+
+/// Giữ Ctrl và rê tay qua lại trên lưng, trả về các động tác đã diễn.
+fn stroke(c: &mut Follower, seconds: f32) -> Vec<Act> {
+    let mut seen = vec![];
+    for i in 0..(seconds / DT) as usize {
+        let sway = 14.0 * (i as f32 * DT * 6.0).sin();
+        c.step(DT, Mouse { ctrl: true, ..at(c.x + sway, c.y - 32.0) });
+        if seen.last() != Some(&c.anim.act()) {
+            seen.push(c.anim.act());
+        }
+    }
+    seen
+}
+
+#[test]
+fn giu_ctrl_thi_dung_yen_buong_ra_thi_chay_theo() {
+    let mut c = cat();
+    let home = (c.x, c.y);
+    rest(&mut c, Mouse { ctrl: true, ..at(500.0, 500.0) }, 0.5);
+    rest(&mut c, Mouse { ctrl: true, ..at(900.0, 300.0) }, 2.0);
+    assert_eq!((c.x, c.y, c.anim.act()), (home.0, home.1, Act::Pet));
+    assert_eq!(c.anim.joy, 0.0, "tay ở xa thì chưa phải là vuốt");
+    rest(&mut c, at(900.0, 300.0), 2.0);
+    assert!((c.x - 900.0).hypot(c.y - 300.0) < 45.0, "phải chạy tới chỗ chuột");
+}
+
+#[test]
+fn vuot_lau_thi_nam_ngua_ngung_tay_thi_ngoi_day() {
+    for dog in [false, true] {
+        let mut c = cat();
+        c.anim.dog = dog;
+        assert_eq!(stroke(&mut c, 3.0).last(), Some(&Act::Pet));
+        assert!(c.anim.joy > 0.9 && c.anim.hearts.iter().any(|h| h.age < 1.0), "vuốt thì phải có tim");
+        assert_eq!(c.anim.voice().is_some(), !dog, "chỉ mèo mới rừ");
+        assert_eq!(stroke(&mut c, 4.0).last(), Some(&Act::Bliss));
+        assert!(c.anim.pose.tip.abs() > 2.0, "phải nằm ngửa");
+        let still = Mouse { ctrl: true, ..at(c.x, c.y - 32.0) };
+        rest(&mut c, still, 3.5);
+        assert_eq!(c.anim.act(), Act::Sit);
+        assert_eq!(stroke(&mut c, 1.0).last(), Some(&Act::Pet), "vuốt tiếp thì lại đứng cho vuốt");
+    }
+}
+
+#[test]
+fn giu_ctrl_ma_quay_chuot_hay_bam_thi_khong_nga_khong_vo() {
+    let mut c = cat();
+    for i in 0..150 {
+        let a = i as f32 * DT * TAU * 1.6;
+        let m = at(500.0 + 110.0 * a.cos(), 500.0 + 110.0 * a.sin());
+        c.step(DT, Mouse { ctrl: true, left_clicks: (i == 60) as u32, left_down: i > 60, any_down: i > 60, scroll: 1.0, ..m });
+        assert!(i < 20 || c.anim.act() == Act::Pet, "{:?}", c.anim.act());
+    }
+}
+
+#[test]
+fn nhan_ctrl_thoang_qua_thi_van_chay_theo() {
+    let mut c = cat();
+    for i in 0..60 {
+        c.step(DT, Mouse { ctrl: i < 9, ..at(500.0 + 15.0 * i as f32, 500.0) });
+        assert_ne!(c.anim.act(), Act::Pet);
+    }
+}

@@ -20,7 +20,8 @@ cbuffer Cat : register(b0) {
     float4 zzz[3];   // chữ z khi ngủ: vị trí, cỡ, độ đậm
     float4 sparks;   // vạch bắn ra khi vỗ: tâm, độ xa, hướng
     float4 dot_at;   // dấu chấm dưới bàn chân: vị trí, bán kính, viền
-    float4 desk;     // bàn phím nhỏ: hiện ra bao nhiêu, nằm trước thân bao xa
+    float4 desk;     // bàn phím nhỏ: hiện ra bao nhiêu, nằm trước thân bao xa; charms là sao (1) hay tim (0)
+    float4 charms[6]; // tim hoặc sao: vị trí, cỡ, độ đậm (âm là nằm sau con thú)
 };
 static const float SP = 0.3335, CP = 0.94275;
 // Hướng tới đèn: bên trái, phía trước, trên cao.
@@ -560,9 +561,43 @@ float4 ink(float4 pixel, float d, float wide, float rim, float alpha) {
     return pixel * (1 - a) + float4(lerp(float3(1, 1, 1), float3(.24, .19, .26), saturate(wide + .5 - d)) * a, a);
 }
 
+// Hình trái tim và ngôi sao năm cánh rộng cỡ 1 quanh gốc tọa độ, âm là ở trong.
+float heart_at(float2 p) {
+    p = float2(abs(p.x) * .6, p.y * .6 + .55);
+    if (p.x + p.y > 1) return (length(p - float2(.25, .75)) - .35355) / .6;
+    float2 a = p - float2(0, 1), b = p - .5 * max(p.x + p.y, 0);
+    return sqrt(min(dot(a, a), dot(b, b))) * sign(p.x - p.y) / .6;
+}
+float star_at(float2 p) {
+    static const float2 k = float2(.809017, -.587785);
+    p.x = abs(p.x);
+    p -= 2 * max(dot(k, p), 0) * k;
+    p -= 2 * max(dot(float2(-k.x, k.y), p), 0) * float2(-k.x, k.y);
+    p = float2(abs(p.x), p.y - 1);
+    float2 e = .5 * float2(-k.y, k.x) - float2(0, 1);
+    return length(p - e * saturate(dot(p, e) / dot(e, e))) * sign(p.y * e.x - p.x * e.y);
+}
+
 float4 shade(float2 at) {
     float2 uv = float2(at.x - view.x * .5, view.y * .5 - at.y) / view.z;
     float4 pixel = pet(uv);
+    [loop] for (int n = 0; n < 6; n++) {
+        float4 one = charms[n];
+        if (one.w == 0) continue;
+        // Con thú nhỏ thì tim và sao vẫn phải đủ to để nhận ra.
+        bool star = desk.z > 0;
+        float r = max(one.z * view.z, star ? 6.8 : 7.2), rim = max(.55 * view.z, 1.1);
+        float2 p = (uv - one.xy) * view.z / r;
+        if (dot(p, p) > 3) continue;
+        float s, c;
+        sincos(star ? .35 * sin(one.x * .3) : 0, s, c);
+        p = float2(p.x * c - p.y * s, p.x * s + p.y * c);
+        float d = (star ? star_at(p) : heart_at(p)) * r, a = saturate(rim + .5 - d) * abs(one.w);
+        float3 fill = star ? float3(1, .8, .25) : float3(.95, .33, .44), edge = star ? float3(.55, .33, .08) : float3(.59, .13, .24);
+        if (!star && r > 12) fill = lerp(fill, float3(1, .92, .93), saturate(.5 - (length(p - float2(-.42, .38)) - .17) * r));
+        float4 paint = float4(lerp(edge, fill, saturate(.5 - d)) * a, a);
+        pixel = one.w < 0 ? pixel + paint * (1 - pixel.a) : pixel * (1 - a) + paint;
+    }
     if (dot_at.z > 0) {
         float d = length(uv - dot_at.xy) - dot_at.z;
         float a = saturate(.5 - (d - dot_at.w) * view.z);

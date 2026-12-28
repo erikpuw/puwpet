@@ -27,6 +27,10 @@ pub enum Act {
     Roll,
     Fall,
     Type,
+    /// Đứng cho vuốt ve.
+    Pet,
+    /// Khoái quá, nằm ngửa cho xoa bụng.
+    Bliss,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,6 +104,8 @@ impl Act {
             Act::Purr => const { &[key(0.0, 0.0, Knead, Happy), key(1.9, 2.15, Stand, Open)] },
             Act::Roll => const { &[key(0.0, 0.0, Ball, Open)] },
             Act::Type => const { &[key(0.0, 0.0, Desk, Open)] },
+            Act::Pet => const { &[key(0.0, 0.0, Stand, Open)] },
+            Act::Bliss => const { &[key(0.0, 0.0, Brace, Happy), key(0.05, 0.65, Belly, Happy)] },
             Act::Fall => const {
                 &[key(0.0, 0.0, Brace, Dizzy), key(0.85, 1.15, Belly, Dizzy), key(2.3, 2.7, Sit, Open)]
             },
@@ -108,7 +114,7 @@ impl Act {
     /// Động tác tự hết sau bao lâu; không có thì diễn mãi.
     pub fn duration(self) -> Option<f32> {
         match self {
-            Act::Idle | Act::Walk | Act::Run | Act::Sit | Act::Wait | Act::Sleep | Act::Drag | Act::Roll | Act::Type => None,
+            Act::Idle | Act::Walk | Act::Run | Act::Sit | Act::Wait | Act::Sleep | Act::Drag | Act::Roll | Act::Type | Act::Pet | Act::Bliss => None,
             Act::Fall => Some(3.1),
             _ => self.keys().last().map(|k| k.to),
         }
@@ -285,6 +291,19 @@ const STAND: Stance = Stance {
     tumble: 0.0,
 };
 
+/// Trái tim bay lên khi được vuốt: chỗ mọc ra trong khung vẽ, và đã bay bao nhiêu giây.
+#[derive(Clone, Copy, Debug)]
+pub struct Heart {
+    pub x: f32,
+    pub y: f32,
+    pub age: f32,
+    pub size: f32,
+}
+impl Heart {
+    pub const LIFE: f32 = 1.7;
+}
+pub const HEARTS: usize = 6;
+
 /// Dáng đã dựng thành từng khớp để đem vẽ.
 #[derive(Clone, Copy, Debug)]
 pub struct Pose {
@@ -378,6 +397,14 @@ pub struct Animator {
     /// Đã gõ bao nhiêu cái, để biết mỗi tay đang ở phím nào trong `KEYS`.
     struck: usize,
     pub roll_speed: f32,
+    /// Đang được vuốt sướng cỡ nào, 0..1.
+    pub joy: f32,
+    /// Đầu ngoảnh theo tay (ngang, dọc) và ngả sang bên có tay, -1..1.
+    pub gaze: (f32, f32),
+    pub lean: f32,
+    /// Mèo bắt đầu rừ được bao lâu.
+    pub purred: f32,
+    pub hearts: [Heart; HEARTS],
     roll_angle: f32,
     /// Mèo đang choáng dần khi chuột quay vòng, 0..1.
     pub daze: f32,
@@ -422,6 +449,11 @@ impl Animator {
             next_hand: 0,
             struck: 0,
             roll_speed: 0.0,
+            joy: 0.0,
+            gaze: (0.0, 0.0),
+            lean: 0.0,
+            purred: CALL,
+            hearts: [Heart { x: 0.0, y: 0.0, age: Heart::LIFE, size: 0.0 }; HEARTS],
             roll_angle: 0.0,
             daze: 0.0,
             dog: false,
@@ -473,11 +505,15 @@ impl Animator {
         self.time += dt;
         let desk = if self.act == Act::Type { 1.0 } else { 0.0 };
         self.desk += (desk - self.desk) * (1.0 - (-14.0 * dt).exp());
-        // Chó chỉ thè lưỡi thở khi ngồi, sắp sủa thì rụt vào; kêu thì con nào cũng há miệng.
+        self.purred += dt;
+        for heart in &mut self.hearts {
+            heart.age += dt;
+        }
+        // Chó thè lưỡi thở khi ngồi và khi được vuốt, sắp sủa thì rụt vào; kêu thì con nào cũng há miệng, rừ thì không.
         let barks = self.act == Act::Sit && (CALL_AFTER - 0.25..CALL_AFTER + 0.7 * CALL).contains(&self.t);
-        let pants = self.dog && !barks && matches!(self.act, Act::Sit | Act::Wait | Act::Type);
+        let pants = self.dog && !barks && (matches!(self.act, Act::Sit | Act::Wait | Act::Type) || self.delighted());
         self.tongue += (if pants { 1.0 } else { 0.0 } - self.tongue) * (1.0 - (-14.0 * dt).exp());
-        let call = self.voice().map_or(0.0, |said| smooth(0.0, 0.08, said) * smooth(0.6, 0.35, said));
+        let call = self.voice().filter(|_| self.act == Act::Sit).map_or(0.0, |said| smooth(0.0, 0.08, said) * smooth(0.6, 0.35, said));
         let breath = 0.42 + 0.13 * (self.time * PANT).sin();
         self.gape += (call.max(breath * self.tongue) - self.gape) * (1.0 - (-20.0 * dt).exp());
         for stroke in &mut self.strokes {
@@ -521,10 +557,19 @@ impl Animator {
         self.height = (height, rise);
     }
 
-    /// Ngồi một lúc thì kêu một tiếng; trả về tiếng kêu đã đi được bao nhiêu, 0..1.
+    /// Ngồi một lúc thì kêu, mèo được vuốt thì rừ; trả về tiếng kêu đã đi được bao nhiêu, 0..1.
     pub fn voice(&self) -> Option<f32> {
-        let said = (self.t - CALL_AFTER) / CALL;
-        (self.act == Act::Sit && (0.0..1.0).contains(&said)).then_some(said)
+        let said = match self.act {
+            Act::Sit => (self.t - CALL_AFTER) / CALL,
+            Act::Pet => self.purred / CALL,
+            _ => return None,
+        };
+        (0.0..1.0).contains(&said).then_some(said)
+    }
+
+    /// Được vuốt tới mức lim dim.
+    fn delighted(&self) -> bool {
+        self.act == Act::Bliss || self.act == Act::Pet && self.joy > 0.25
     }
 
     /// Bàn chân đang đè xuống chuột.
@@ -546,6 +591,9 @@ impl Animator {
     pub fn eyes(&self) -> Eyes {
         if self.daze > 0.55 && matches!(self.act, Act::Idle | Act::Walk | Act::Run) {
             return Eyes::Dizzy;
+        }
+        if self.delighted() {
+            return Eyes::Happy;
         }
         let keys = self.act.keys();
         keys.iter().rev().find(|k| self.t >= (k.from + k.to) / 2.0).map_or(Eyes::Open, |k| k.eyes)
@@ -594,6 +642,8 @@ impl Animator {
             Act::Fall => self.reel(&mut p),
             Act::Roll => p.tumble = self.roll_angle,
             Act::Type => self.type_away(&mut p),
+            Act::Pet => self.nuzzle(&mut p),
+            Act::Bliss => self.wriggle(&mut p),
             _ => {}
         }
         self.breathe(&mut p);
@@ -664,6 +714,31 @@ impl Animator {
         p.back.coil += press * 0.08;
         p.neck.1 -= press * 1.6;
         p.roll += press * 0.09;
+    }
+
+    /// Ngoảnh nhìn theo tay; đang sướng thì dụi đầu vào tay, chó quẩy đuôi.
+    fn nuzzle(&self, p: &mut Stance) {
+        p.yaw += self.gaze.0;
+        p.pitch += self.gaze.1 + 0.12 * self.joy;
+        p.roll -= self.lean * 0.16 * self.joy;
+        p.neck.1 += self.lean * 1.6 * self.joy;
+        p.back.at.2 -= 1.5 * self.joy;
+        p.ears += 0.28 * self.joy;
+        p.swing = if self.dog { 0.95 } else { 0.6 };
+    }
+
+    /// Nằm ngửa, bốn chân khua nhẹ, người uốn qua uốn lại.
+    fn wriggle(&self, p: &mut Stance) {
+        let part = smooth(0.5, 0.9, self.t);
+        for (i, paw) in p.paws.iter_mut().enumerate() {
+            let kick = (self.t * 6.5 + [0.0, PI, PI * 0.6, PI * 1.6][i]).sin() * part;
+            *paw = *paw + V3(kick * 2.4, 0.0, kick.max(0.0) * 1.5);
+        }
+        let twist = (self.t * 3.2).sin() * part;
+        p.back.coil += twist * 0.1;
+        p.yaw += twist * 0.14;
+        p.ears = 0.35;
+        p.sweep = if self.dog { 0.6 } else { 0.25 } * part;
     }
 
     /// Ngồi chờ: nghiêng đầu bên này rồi bên kia, lâu lâu gõ gõ một tay.

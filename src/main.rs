@@ -180,9 +180,9 @@ fn run() -> Result<()> {
             let chosen = settings::current();
             cat.anim.dog = chosen.pet.is_dog();
             let mut state = INPUT.with_borrow_mut(|i| read_mouse(i, pointer));
-            // Có người chạm máy mà không phải chuột thì là gõ phím.
+            // Có người chạm máy mà không phải chuột thì là gõ phím, trừ lúc giữ Ctrl để vuốt.
             by_mouse |= pointer != before || state.any_down;
-            state.typed = std::mem::replace(&mut touched, last_input()) != touched && !std::mem::take(&mut by_mouse);
+            state.typed = std::mem::replace(&mut touched, last_input()) != touched && !std::mem::take(&mut by_mouse) && !state.ctrl;
             let mut elapsed = (now - last).as_secs_f32().clamp(0.001, 0.25);
             last = now;
             // Chia nhỏ quãng nghỉ dài; nút bấm và con lăn chỉ tính một lần.
@@ -319,6 +319,7 @@ unsafe fn read_mouse(input: &mut Input, at: POINT) -> Mouse {
         scroll: input.wheel,
         busy,
         typed: false,
+        ctrl: GetAsyncKeyState(VK_CONTROL.0 as i32) < 0,
     };
     (input.left, input.right, input.middle, input.wheel) = (0, 0, 0, 0.0);
     state

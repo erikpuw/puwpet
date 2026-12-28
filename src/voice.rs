@@ -1,6 +1,6 @@
-//! Tiếng kêu hiện trong bong bóng thoại cạnh đầu khi ngồi lâu, viết theo ngôn ngữ đang chọn.
+//! Tiếng kêu hiện trong bong bóng thoại cạnh đầu khi ngồi lâu hay khi mèo được vuốt, viết theo ngôn ngữ đang chọn.
 use crate::math::smooth;
-use crate::pose::Animator;
+use crate::pose::{Act, Animator};
 use crate::rig;
 use crate::settings::Settings;
 use windows::core::{w, Result, HSTRING};
@@ -53,7 +53,8 @@ impl Voice {
                 w!(""),
             )?;
             format.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
-            let text: Vec<u16> = language.voice(pet.is_dog()).encode_utf16().collect();
+            let word = if cat.act() == Act::Pet { language.purr() } else { language.voice(pet.is_dog()) };
+            let text: Vec<u16> = word.encode_utf16().collect();
             let layout = self.write.CreateTextLayout(&text, &format, width, height)?;
             let mut room = DWRITE_TEXT_METRICS::default();
             layout.GetMetrics(&mut room)?;

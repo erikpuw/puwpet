@@ -9,7 +9,7 @@ use windows::Win32::Graphics::Direct3D11::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 
 /// `ps` trong cat.hlsl chia mỗi điểm ảnh thành 2x2 ô cho mép và mắt không bị răng cưa.
-const SUPER: u32 = 2;
+pub(crate) const SUPER: u32 = 2;
 
 struct Target {
     size: (u32, u32),

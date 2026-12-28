@@ -49,11 +49,13 @@ We drew every pet in 3D, so it turns to face wherever your mouse goes. Pick a Si
 |---|---|
 | Move the mouse | Walks or runs after it, then stops beside it |
 | Scroll | Curls up and rolls the way you scroll |
-| Circle the mouse a few times, or shake it hard | Gets dizzy and falls over |
+| Circle the mouse a few times, or shake it hard | Gets dizzy and falls over, with stars circling its head |
 | Shake the mouse gently | Squints happily and turns around once |
 | Click | Puts a paw on the dot, and a few little lines fly out |
 | Hold left and drag | Pounces on the pointer, then holds it with its front paws while its back legs run |
 | Type on the keyboard | Sits down with a tiny keyboard and types along |
+| Hold Ctrl | Stays put so you can pet it |
+| Hold Ctrl and stroke it with the mouse | Leans in and hearts float up. Keep going and it rolls over for a belly rub |
 | Leave the mouse still | Sits, stretches, then falls asleep |
 
 When it stops, your pet sways its tail. Leave it sitting for a while and it meows or barks in a small speech bubble, in your language.

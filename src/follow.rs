@@ -1,8 +1,9 @@
 //! Thú cưng quyết định làm gì theo chuột. Tọa độ là điểm ảnh màn hình, trục y hướng xuống.
 //!
 //! Mọi điều nó biết về chuột đều là trí nhớ phai dần (`Memory`), không lưu lại đường đi.
-use crate::math::{settle, wrap, V3};
-use crate::pose::{Act, Animator, REST};
+use crate::math::{settle, smooth, wrap, V3};
+use crate::pose::{Act, Animator, Heart, HEARTS, REST};
+use crate::rig;
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 /// Những gì chuột đã làm từ khung hình trước.
@@ -20,6 +21,8 @@ pub struct Mouse {
     pub busy: bool,
     /// Vừa có gõ phím. Phím nào thì không ai biết.
     pub typed: bool,
+    /// Đang giữ phím Ctrl để vuốt ve.
+    pub ctrl: bool,
 }
 
 /// Độ dẹt của mặt đất khi nhìn từ trên xuống.
@@ -27,6 +30,9 @@ pub const GROUND: f32 = 0.3335;
 /// Hướng đứng nghỉ, mặt hơi quay về phía người xem.
 pub const REST_LEFT: f32 = -FRAC_PI_2 - 0.95;
 const REST_RIGHT: f32 = -FRAC_PI_2 + 0.95;
+/// Hướng nằm ngửa, gần như nằm ngang để thấy rõ cả thân.
+const LYING_LEFT: f32 = -2.8;
+const LYING_RIGHT: f32 = -0.35;
 
 /// Để chuột yên bao nhiêu giây thì làm gì.
 const RESTING: [(f32, Act); 5] = [(0.0, Act::Idle), (3.0, Act::Sit), (13.0, Act::Stretch), (14.5, Act::Sit), (25.0, Act::Sleep)];
@@ -35,6 +41,14 @@ const RESTING: [(f32, Act); 5] = [(0.0, Act::Idle), (3.0, Act::Sit), (13.0, Act:
 const TYPING: f32 = 2.5;
 /// Gõ liền mấy cái mới lấy bàn phím ra, để phím tắt lẻ không làm phiền. Mỗi phím có lúc nhấn và lúc nhả.
 const WARMED_UP: f32 = 4.0;
+
+/// Giữ Ctrl quá chừng này giây mới là muốn vuốt, để phím tắt không làm con thú khựng lại.
+const HOLD_CTRL: f32 = 0.2;
+/// Vuốt liền bao nhiêu giây thì mèo rừ, và bao nhiêu giây thì khoái quá nằm ngửa ra.
+const PURR_AFTER: f32 = 2.2;
+const BLISS_AFTER: f32 = 4.0;
+/// Ngừng tay bao lâu thì thôi nằm ngửa, ngồi dậy chờ.
+const MISSED: f32 = 3.0;
 
 /// Trí nhớ về chuột. Độ dài tính theo đơn vị khung xương, trục y hướng lên.
 #[derive(Default)]
@@ -96,6 +110,13 @@ impl Memory {
     }
 }
 
+/// Từ một điểm tới đoạn thẳng nối `a` và `b` còn bao xa.
+fn near(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
+    let (ex, ey, px, py) = (b.0 - a.0, b.1 - a.1, p.0 - a.0, p.1 - a.1);
+    let along = ((px * ex + py * ey) / (ex * ex + ey * ey).max(1e-4)).clamp(0.0, 1.0);
+    (px - ex * along).hypot(py - ey * along)
+}
+
 pub struct Follower {
     pub anim: Animator,
     /// Điểm mặt đất ngay dưới thân mèo.
@@ -119,6 +140,16 @@ pub struct Follower {
     dragging: bool,
     /// Vừa ngã hay rù xong thì một lúc nữa mới choáng lại.
     steady: f32,
+    /// Đã giữ Ctrl bao lâu.
+    ctrl: f32,
+    /// Đã vuốt được bao nhiêu giây, ngừng tay thì vơi dần; và ngừng tay bao lâu rồi.
+    stroked: f32,
+    since_stroke: f32,
+    /// Nằm ngửa chán rồi, ngồi chờ vuốt tiếp.
+    waiting: bool,
+    /// Còn bao lâu nữa thì tới trái tim kế tiếp, và đã có bao nhiêu trái.
+    next_heart: f32,
+    hearts: usize,
 }
 
 impl Follower {
@@ -140,6 +171,12 @@ impl Follower {
             pressed: None,
             dragging: false,
             steady: 0.0,
+            ctrl: 0.0,
+            stroked: 0.0,
+            since_stroke: f32::MAX,
+            waiting: false,
+            next_heart: 0.0,
+            hearts: 0,
         };
         (f.x, f.y) = f.spot(x, y);
         f
@@ -198,6 +235,14 @@ impl Follower {
         self.dragging |= self.pressed.is_some_and(|p| (m.x - p.0).hypot(m.y - p.1) > 6.0 * self.scale);
         self.anim.held = m.any_down;
 
+        self.ctrl = if m.ctrl { self.ctrl + dt } else { 0.0 };
+        if self.ctrl > HOLD_CTRL && !self.down() && !self.dragging {
+            self.enjoy(dt, &m, moved / self.scale);
+            self.anim.step(dt);
+            return;
+        }
+        (self.stroked, self.since_stroke, self.waiting) = (0.0, f32::MAX, false);
+
         if !self.down() {
             self.face(dt, m.left_down);
             self.go(dt, &m);
@@ -219,10 +264,81 @@ impl Follower {
         } else if purring || (self.idle > 0.4 && !holding) {
             self.wanted = if self.anim.heading.cos() <= 0.0 { REST_LEFT } else { REST_RIGHT };
         }
+        self.turn(dt, 19.0);
+    }
+    fn turn(&mut self, dt: f32, pace: f32) {
         let off = wrap(self.anim.heading - self.wanted);
-        let (off, rate) = settle(off, self.anim.turn_rate, 19.0, 1.0, dt);
+        let (off, rate) = settle(off, self.anim.turn_rate, pace, 1.0, dt);
         self.anim.heading = wrap(self.wanted + off);
         self.anim.turn_rate = rate;
+    }
+
+    /// Giữ Ctrl: thân đứng yên một chỗ, chuột thành bàn tay. Chỉ rê mới là vuốt, vì cú bấm rơi xuống cửa sổ bên dưới.
+    fn enjoy(&mut self, dt: f32, m: &Mouse, moved: f32) {
+        // Thả Ctrl ra thì mọi chuyện trước đó coi như chưa có.
+        self.memory.calm();
+        (self.idle, self.keys, self.since_scroll, self.since_key, self.pressed) = (0.0, 0.0, f32::MAX, f32::MAX, None);
+        (self.vx, self.vy, self.touch, self.anim.push) = (0.0, 0.0, REST, 0.0);
+        self.anim.travel *= (-9.0 * dt).exp();
+
+        let hand = ((m.x - self.x) / self.scale, (self.y - m.y) / self.scale - rig::feet_below_center());
+        let [hip, chest, head] = rig::body(&self.anim);
+        let touching = near(hand, hip, chest) < 19.0 || near(hand, head, head) < 25.0;
+        self.since_stroke = if touching && moved > 0.3 && !m.any_down { 0.0 } else { self.since_stroke + dt };
+        let stroking = self.since_stroke < 0.35;
+        let before = self.stroked;
+        self.stroked = if stroking { before + dt } else { (before - dt * BLISS_AFTER / MISSED).max(0.0) };
+        self.waiting &= !stroking;
+
+        let act = if self.anim.act() == Act::Bliss {
+            if self.since_stroke > MISSED {
+                (self.waiting, self.stroked) = (true, 0.0);
+                Act::Sit
+            } else {
+                Act::Bliss
+            }
+        } else if self.stroked >= BLISS_AFTER {
+            Act::Bliss
+        } else if self.waiting {
+            Act::Sit
+        } else {
+            Act::Pet
+        };
+        self.anim.play(act, false);
+        if act == Act::Pet && !self.anim.dog && before < PURR_AFTER && self.stroked >= PURR_AFTER {
+            self.anim.purred = 0.0;
+        }
+
+        // Nằm ngửa thì xoay ngang để phơi cả bụng, không thì quay mặt về phía người xem.
+        let left = self.anim.heading.cos() <= 0.0;
+        self.wanted = match (act == Act::Bliss, left) {
+            (true, true) => LYING_LEFT,
+            (true, false) => LYING_RIGHT,
+            (false, true) => REST_LEFT,
+            (false, false) => REST_RIGHT,
+        };
+        self.turn(dt, 9.0);
+
+        let a = &mut self.anim;
+        a.joy = if act == Act::Bliss { 1.0 } else { smooth(0.4, 1.6, self.stroked) };
+        let (dx, dy) = (hand.0 - head.0, hand.1 - head.1);
+        let yaw = wrap((-46.0f32).atan2(dx) - a.heading).clamp(-0.65, 0.65);
+        let follow = 1.0 - (-7.0 * dt).exp();
+        a.gaze.0 += (yaw - a.gaze.0) * follow;
+        a.gaze.1 += ((dy / 60.0).clamp(-0.35, 0.3) - a.gaze.1) * follow;
+        a.lean += ((dx / 16.0).clamp(-1.0, 1.0) - a.lean) * follow;
+
+        self.next_heart -= dt;
+        let glad = if act == Act::Bliss { a.t > 0.7 } else { a.joy > 0.55 };
+        if stroking && glad && self.next_heart <= 0.0 {
+            self.next_heart = if act == Act::Bliss { 0.34 } else { 0.62 };
+            // Mèo đứng thì tim bay về phía mặt, chừa phía lưng cho bong bóng thoại.
+            let side = if act == Act::Pet && !a.dog { [1.1, 0.3, 0.75, 0.0] } else { [1.0, -0.15, -0.9, 0.4] }[self.hearts % 4];
+            let up = if act == Act::Bliss { 28.0 } else { 19.0 };
+            let x = head.0 + if left { -13.0 } else { 13.0 } * side;
+            a.hearts[self.hearts % HEARTS] = Heart { x, y: head.1 + up, age: 0.0, size: [6.2, 5.0, 6.8, 5.4][self.hearts % 4] };
+            self.hearts += 1;
+        }
     }
 
     /// Chạy tới chỗ chuột: nhanh dần rồi hãm lại êm, không vọt quá.
@@ -238,6 +354,11 @@ impl Follower {
         let (gx, gy) = self.spot(m.x, m.y);
         let (ox, vx) = settle(self.x - gx, self.vx, pace, 1.0, dt);
         let (oy, vy) = settle(self.y - gy, self.vy, pace, 1.0, dt);
+        // Tim còn bay thì ở lại chỗ cũ, không chạy theo thân.
+        for heart in &mut self.anim.hearts {
+            heart.x += (self.x - gx - ox) / self.scale;
+            heart.y -= (self.y - gy - oy) / self.scale;
+        }
         (self.x, self.y, self.vx, self.vy) = (gx + ox, gy + oy, vx, vy);
 
         let before = self.anim.travel;
@@ -252,7 +373,7 @@ impl Follower {
         let hard = self.memory.shaken() && self.memory.haste > Memory::HARD;
         if self.memory.dizziness() >= 1.0 || hard {
             // Ngã nằm ngang để thấy rõ cả thân.
-            self.anim.heading = if self.anim.heading.cos() <= 0.0 { -2.8 } else { -0.35 };
+            self.anim.heading = if self.anim.heading.cos() <= 0.0 { LYING_LEFT } else { LYING_RIGHT };
             self.wanted = self.anim.heading;
             (self.vx, self.vy, self.anim.travel, self.anim.turn_rate, self.steady) = (0.0, 0.0, 0.0, 0.0, 4.5);
             return (Act::Fall, true);
