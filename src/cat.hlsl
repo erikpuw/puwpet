@@ -23,6 +23,8 @@ cbuffer Cat : register(b0) {
     float4 desk;     // bàn phím nhỏ: hiện ra bao nhiêu, nằm trước thân bao xa
 };
 static const float SP = 0.3335, CP = 0.94275;
+// Hướng tới đèn: bên trái, phía trước, trên cao.
+static const float3 KEY = float3(-.5, -.62, .9);
 
 float4 vs(uint i : SV_VertexID) : SV_Position {
     float2 p = float2(i & 2, (i << 1) & 2);
@@ -361,7 +363,7 @@ float4 body(float3 ro, float3 dir, out float depth) {
     }
     if (cov <= 0) return float4(0, 0, 0, shadow);
 
-    float3 p = ro + dir * tm, n = normal(p), key = normalize(local(float3(-.5, -.62, .9)));
+    float3 p = ro + dir * tm, n = normal(p), key = normalize(local(KEY));
     float3 col = paint(p, n);
     float ao = saturate(map(p + n * 6) / 6) * .55 + saturate(map(p + n * 2.2) / 2.2) * .45;
     float nk = dot(n, key), sky = n.z * .5 + .5, rim = pow(saturate(1 + dot(n, dir)), 3);
@@ -386,10 +388,14 @@ bool bead(float3 q, float3 dir, float3 x, float3 y, float3 z, float3 size, out f
     return root > 0;
 }
 
+// Điểm trong hệ của thân nằm đâu trên mặt hình.
+float2 on_screen(float3 p) { return float2(dot(p, local(float3(1, 0, 0))), dot(p, local(float3(0, SP, CP)))); }
+
 // Mắt là hai hạt dẹt gắn vào đầu, tách khỏi da nên mõm nhô ra không kéo lệch được.
 float4 eyes(float4 pixel, float3 ro, float3 dir, float depth) {
     float fw = 1.68 / (Eye.w * view.z), open = face.z, big = Eye.w * 1.27;
     int mode = int(face.w);
+    float3 key = normalize(local(KEY));
     [loop] for (int i = 0; i < 2; i++) {
         float s = i * 2 - 1;
         // Hướng nhìn ra và hướng ngang của mắt trên má.
@@ -400,7 +406,7 @@ float4 eyes(float4 pixel, float3 ro, float3 dir, float depth) {
         float t;
         if (!bead(q, dir, o, w, U.xyz, float3(2.6, big, big), at, t)) continue;
         // Bị che hay quay lưng lại thì khuất; phần thò ra ngoài đầu, sau lưng không có da, thì bỏ.
-        float seen = ss(2, 1.2, t - depth) * ss(7, 5, depth - t) * ss(0, .1, at.x) * ss(.3, .1, dot(dir, o));
+        float seen = ss(2, 1.2, t - depth) * ss(7, 5, depth - t) * ss(0, .1, at.x) * ss(-.02, -.2, dot(dir, o));
         if (seen <= 0) continue;
         float x = at.y * big / Eye.w, y = at.z * big / Eye.w;
         // Trên lông sẫm thì nét mắt nhắm và quầng quanh mắt phải sáng mới thấy.
@@ -410,32 +416,56 @@ float4 eyes(float4 pixel, float3 ro, float3 dir, float depth) {
         if (mode == 1 || mode == 2 || open < .3) {
             float v = mode == 2 ? -y : y;
             alpha = (1 - ss(.1, .1 + fw, abs(length(float2(x, v - .6)) - 1))) * ss(.14, 0, v);
-        } else if (dog && mode == 0) {
-            // Mắt chó: viên bi đen bóng hơi bầu dọc, đáy hửng màu, quanh mắt có quầng mềm.
-            float r = length(float2(x * 1.08, y / open));
-            alpha = ss(1 + fw, 1, r);
-            col = lerp(IrisTop.rgb, IrisBottom.rgb, ss(.1, .95, length(float2(x * .7, y - .35))) * ss(.3, -.95, y));
-            col = lerp(col, col + float3(.02, .024, .032), ss(-.1, .9, y));
-            col = lerp(col, 1, open * ss(.25 + fw, .25 - fw, length(float2(x * s + .28, y - .4))));
-            col = lerp(col, 1, open * .55 * ss(.12 + fw, .1, length(float2(x * s - .32, y + .42))));
-            float shade = dark ? .85 * ss(1.24, 1.08, r) : .38 * ss(1.26, .95, r);
-            col = lerp(dark ? Mark.rgb * .62 : 0, col, alpha / max(alpha + shade * (1 - alpha), 1e-3));
-            alpha += shade * (1 - alpha);
-        } else {
-            float r = length(float2(x, mode == 3 ? y : y / open));
+        } else if (mode == 3) { // xoáy chóng mặt
+            float r = length(float2(x, y)), turn = atan2(y, x) / 6.28318 * s + frac(face.w) * 4;
             alpha = ss(1.13 + fw, 1.13, r);
-            col = rgb(22, 13, 12);
-            if (mode == 3) { // xoáy chóng mặt
-                float turn = atan2(y, x) / 6.28318 * s + frac(face.w) * 4;
-                col = lerp(col, rgb(236, 246, 252), ss(1 + fw, 1, r));
-                col = lerp(col, rgb(38, 98, 170), ss(1 + fw, 1, r) * ss(.38, .38 + fw * 2, abs(frac(r * 1.7 - turn) - .5) * 2));
+            col = lerp(rgb(22, 13, 12), rgb(236, 246, 252), ss(1 + fw, 1, r));
+            col = lerp(col, rgb(38, 98, 170), ss(1 + fw, 1, r) * ss(.38, .38 + fw * 2, abs(frac(r * 1.7 - turn) - .5) * 2));
+        } else {
+            // Hướng nhìn và hướng đèn tính theo con mắt: đầu quay thì đốm sáng và lòng đen trượt theo.
+            float3 v = -float3(dot(dir, w), dot(dir, U.xyz), dot(dir, o)), l = float3(dot(key, w), dot(key, U.xyz), dot(key, o));
+            float2 e = float2(dog ? x * 1.08 : x, y / open);
+            float r = length(e);
+            // Giác mạc là chỏm cầu trong suốt: tia nhìn khúc xạ qua rồi mới tới tròng mắt nằm sâu bên trong.
+            float3 dome = float3(e * .8, sqrt(max(1 - .64 * r * r, .05))), bent = refract(-v, dome, 1 / 1.376);
+            float2 deep = e - bent.xy / min(bent.z, -.3) * .5 * saturate(1 - r * r) + float2(.1, 0);
+            // Đốm sáng nằm ở chỗ phản xạ đèn, nhưng giữ trong lòng đen để góc nào cũng thấy.
+            float2 glint = normalize(v + l).xy * .8;
+            glint *= .4 / max(.4, length(glint));
+            float2 lit = glint / max(length(glint), .01);
+
+            // Tròng mắt: đèn xuyên qua hắt sáng phía đối diện, vân mờ tỏa ra, rìa sẫm.
+            float far = length(deep), turn = atan2(deep.y, deep.x);
+            col = lerp(IrisTop.rgb, IrisBottom.rgb, dog ? ss(.35, -.95, deep.y) : ss(.8, -.85, deep.y));
+            col *= 1 + .6 * ss(-.2, 1, dot(deep, -lit)) * ss(.3, .8, far);
+            col *= 1 + .1 * ss(.34, .12, fw) * ss(.3, .55, far) * ss(1, .8, far) * (sin(turn * 23 + sin(turn * 7) * 2) * .6 + sin(turn * 41) * .4);
+            col *= lerp(1, .45, ss(.7, 1.02, r));
+            float hole = dog ? .64 : .6;
+            col = lerp(col, rgb(9, 8, 12), ss(1.05 + fw / hole, .95, far / hole));
+            // Mí trên đổ bóng, cả con mắt sáng tối theo đèn như lông quanh nó.
+            col *= lerp(1, .42, ss(.15, 1, e.y + .12 * x * x)) * lerp(.72, 1.08, saturate(dot(normalize(float3(e * .75, 1)), l) * .7 + .4));
+            // Rìa mắt soi bóng trời, giữa mắt gần như trong.
+            float3 back = reflect(-v, dome);
+            float mirror = pow(1 - saturate(dot(v, dome)), 5) * .35 * ss(.5, 1, r);
+            col = lerp(col, lerp(float3(.2, .17, .15), float3(.62, .74, .9), ss(-.15, .35, back.y)), mirror * open);
+            float shine = ss(.21 + fw * .4, .14 - fw * .3, length(e - glint));
+            if (fw > .22) {
+                // Hình nhỏ thì đốm sáng chỉ cỡ một điểm ảnh: cho nằm trọn một điểm, không thì loang thành ô xám.
+                float2 off = on_screen(q) - on_screen(o * 2.4 + (w * glint.x + U.xyz * (glint.y * open)) * Eye.w);
+                float2 here = on_screen(ro - float3(0, 0, 34)) * view.z * .5 + view.xy * .25, there = here - off * view.z * .5;
+                shine = all(floor(here) == floor(there));
+            }
+            col = lerp(col, float3(1, .99, .97), open * shine);
+            if (dog) {
+                // Mắt chó không viền, chỉ có quầng mềm.
+                alpha = ss(1 + fw, 1, r);
+                float shade = dark ? .85 * ss(1.24, 1.08, r) : .38 * ss(1.26, .95, r);
+                col = lerp(dark ? Mark.rgb * .62 : 0, col, alpha / max(alpha + shade * (1 - alpha), 1e-3));
+                alpha += shade * (1 - alpha);
             } else {
-                float3 iris = lerp(IrisTop.rgb, IrisBottom.rgb, ss(.75, -.9, y));
-                iris *= lerp(1, .62, ss(.72, .98, r)) * lerp(.6, 1, ss(.95, .25, y));
-                col = lerp(col, iris, ss(1 + fw, 1, r));
-                col = lerp(col, rgb(10, 9, 14), ss(1 + fw * 1.6, 1, length(float2(x / .6, y / open / .74))));
-                float glint = max(ss(.27 + fw, .27, length(float2(x * s - .26, y - .36))), .8 * ss(.11 + fw, .11, length(float2(x * s + .3, y + .38))));
-                col = lerp(col, 1, glint * open);
+                // Viền mí mèo: trên dày, dưới mảnh.
+                alpha = ss(1.13 + fw, 1.13, r);
+                col = lerp(rgb(22, 13, 12), col, ss(1.045 + fw, 1, length(e + float2(0, .05))));
             }
         }
         pixel = lerp(pixel, float4(pow(saturate(col), 1 / 2.2), 1), alpha * seen);
