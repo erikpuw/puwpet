@@ -436,14 +436,14 @@ float4 eyes(float4 pixel, float3 ro, float3 dir, float depth) {
 
             // Tròng mắt: đèn xuyên qua hắt sáng phía đối diện, vân mờ tỏa ra, rìa sẫm.
             float far = length(deep), turn = atan2(deep.y, deep.x);
-            col = lerp(IrisTop.rgb, IrisBottom.rgb, dog ? ss(.35, -.95, deep.y) : ss(.8, -.85, deep.y));
+            col = lerp(IrisTop.rgb, IrisBottom.rgb, ss(.8, -.85, deep.y));
             col *= 1 + .6 * ss(-.2, 1, dot(deep, -lit)) * ss(.3, .8, far);
             col *= 1 + .1 * ss(.34, .12, fw) * ss(.3, .55, far) * ss(1, .8, far) * (sin(turn * 23 + sin(turn * 7) * 2) * .6 + sin(turn * 41) * .4);
             col *= lerp(1, .45, ss(.7, 1.02, r));
-            float hole = dog ? .64 : .6;
+            float hole = dog ? .48 : .6;
             col = lerp(col, rgb(9, 8, 12), ss(1.05 + fw / hole, .95, far / hole));
             // Mí trên đổ bóng, cả con mắt sáng tối theo đèn như lông quanh nó.
-            col *= lerp(1, .42, ss(.15, 1, e.y + .12 * x * x)) * lerp(.72, 1.08, saturate(dot(normalize(float3(e * .75, 1)), l) * .7 + .4));
+            col *= lerp(1, dog ? .68 : .42, ss(.15, 1, e.y + .12 * x * x)) * lerp(.72, 1.08, saturate(dot(normalize(float3(e * .75, 1)), l) * .7 + .4));
             // Rìa mắt soi bóng trời, giữa mắt gần như trong.
             float3 back = reflect(-v, dome);
             float mirror = pow(1 - saturate(dot(v, dome)), 5) * .35 * ss(.5, 1, r);
