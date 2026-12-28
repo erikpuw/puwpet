@@ -129,7 +129,7 @@ float muzzle(float3 v) {
     }
     float d = length(float3(v.x - Pad.x, y * (y < 0 ? .3 : 1), v.z - Pad.z)) - Pad.w;
     d = smin(d, length(v - Pad.xyz * float3(1, 0, 1) - float3(-.2, 0, -2.2)) - 3.5, 2.4);
-    return smin(d, tuft(v, float3(14.2, 0, .4), float3(Pad.x + 4, 0, Pad.z + 3.4), 3.4, 1.9), 2.6);
+    return smin(d, tuft(v, float3(13.4, 0, -.2), float3(Pad.x + 4, 0, Pad.z + 3.4), 3.4, 1.9), 2.6);
 }
 // Hốc mắt khoét thẳng ra theo hướng nhìn, để mõm và sống mũi không lấn lên mắt.
 float socket(float3 v) {
@@ -140,10 +140,11 @@ float socket(float3 v) {
 }
 // Da mặt, chưa kể tai và hàm dưới.
 float face_at(float3 v, float sk) {
+    // Mèo có trán tròn vồng ra trên mắt, rồi lõm nhẹ vào giữa hai mắt trước khi ra sống mũi.
+    if (D.w <= 0) sk = smax(smin(sk, length(v - float3(3, 0, 5.4)) - 12.6, 3), 8 - length(v - float3(24.8, 0, -.6)), 4.5);
     float d = smin(sk, muzzle(v), U.w);
-    // Chó có chùm lông má; mèo có trán tròn vồng ra trên mắt.
+    // Chó có chùm lông má.
     if (D.w > 0) d = smin(d, cheek_fur(v), 2);
-    else d = smin(d, length(v - float3(3, 0, 5.4)) - 12.6, 3);
     if (Gaze.z > 0) d = smax(d, -socket(v), .5);
     return d;
 }
