@@ -19,11 +19,12 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::*;
 use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 // Bố cục theo điểm ảnh ở màn hình 100%.
 const WIDTH: i32 = 560;
-const HEIGHT: i32 = 612;
+const HEIGHT: i32 = 684;
 const LEFT: i32 = 24;
 const COLUMN: i32 = 176;
 const CARD: (i32, i32) = (160, 132);
@@ -35,6 +36,7 @@ const LANGUAGES: i32 = 300;
 const AUTOSTART: i32 = 400;
 const DOT: i32 = 401;
 const FLAT: i32 = 402;
+const GITHUB: i32 = 403;
 const DONE: i32 = IDOK.0;
 
 const PAPER: u32 = 0xFBF6EE;
@@ -125,10 +127,10 @@ unsafe fn run() -> Result<()> {
         Some(instance),
         None,
     )?;
-    let ids = (0..6).map(|i| PETS + i).chain((0..3).map(|i| SIZES + i)).chain((0..6).map(|i| LANGUAGES + i)).chain([DOT, FLAT, AUTOSTART, DONE]);
+    let ids = (0..6).map(|i| PETS + i).chain((0..3).map(|i| SIZES + i)).chain((0..6).map(|i| LANGUAGES + i)).chain([DOT, FLAT, AUTOSTART, GITHUB, DONE]);
     for id in ids {
         // Mỗi nhóm là một điểm dừng của phím Tab, phím mũi tên đi trong nhóm.
-        let first = matches!(id, PETS | SIZES | LANGUAGES | DOT | FLAT | AUTOSTART | DONE);
+        let first = matches!(id, PETS | SIZES | LANGUAGES | DOT | FLAT | AUTOSTART | GITHUB | DONE);
         let style = WS_CHILD | WS_VISIBLE | if first { WS_GROUP | WS_TABSTOP } else { WINDOW_STYLE(0) } | WINDOW_STYLE(BS_OWNERDRAW as u32);
         CreateWindowExW(WS_EX_LEFT, w!("BUTTON"), None, style, 0, 0, 0, 0, Some(window), Some(HMENU(id as usize as *mut _)), Some(instance), None)?;
     }
@@ -173,7 +175,8 @@ fn place(id: i32) -> (i32, i32, i32, i32) {
         DOT => (LEFT, 500, 336, 44),
         FLAT => (LEFT + 2 * COLUMN, 500, CARD.0, 44),
         AUTOSTART => (LEFT, 544, 336, 44),
-        DONE => (LEFT + 2 * COLUMN, 544, CARD.0, 44),
+        GITHUB => (LEFT + COLUMN, 620, CARD.0, 44),
+        DONE => (LEFT + 2 * COLUMN, 620, CARD.0, 44),
         LANGUAGES.. => (LEFT + (id - LANGUAGES) * 86, 444, 82, 44),
         SIZES.. => (LEFT + (id - SIZES) * COLUMN, 364, CARD.0, 44),
         _ => (LEFT + (id - PETS) % 3 * COLUMN, 52 + (id - PETS) / 3 * (CARD.1 + 8), CARD.0, CARD.1),
@@ -189,6 +192,7 @@ fn label(id: i32, language: Language) -> &'static str {
         DOT => language.text(Text::Dot),
         FLAT => language.text(Text::Flat),
         AUTOSTART => language.text(Text::Autostart),
+        GITHUB => "GitHub",
         DONE => language.text(Text::Done),
         LANGUAGES.. => Language::ALL[(id - LANGUAGES) as usize].name(),
         SIZES.. => language.size(Size::ALL[(id - SIZES) as usize]),
@@ -299,13 +303,14 @@ impl Panel {
     unsafe fn draw_window(&self, dc: HDC, bounds: &RECT) -> Result<()> {
         self.begin(dc, bounds)?;
         let language = settings::current().language;
-        for (text, y, size) in [(Text::ChoosePet, 12, 18.0), (Text::Size, 336, 14.0), (Text::Language, 416, 14.0)] {
+        for (text, y, size) in [(Text::ChoosePet, 12, 18.0), (Text::Size, 336, 14.0), (Text::Language, 416, 14.0), (Text::About, 592, 14.0)] {
             let area = self.round(LEFT as f32, y as f32, 500.0, if size > 15.0 { 32.0 } else { 24.0 }, 0.0, 0.0).rect;
             self.text(language.text(text), area, Style { language, size, bold: true, ink: INK, align: DWRITE_TEXT_ALIGNMENT_LEADING })?;
         }
-        // Số phiên bản ở góc phải, thẳng mép phải của các ô bên dưới.
-        let area = self.round((LEFT + 2 * COLUMN) as f32, 12.0, CARD.0 as f32 - 3.0, 32.0, 0.0, 0.0).rect;
-        self.text(concat!("v", env!("CARGO_PKG_VERSION")), area, Style { language, size: 12.0, bold: false, ink: FAINT, align: DWRITE_TEXT_ALIGNMENT_TRAILING })?;
+        for (text, y, size, ink) in [(concat!("puwpet v", env!("CARGO_PKG_VERSION")), 621.0, 14.0, INK), ("© 2026 erikpuw · MIT", 642.0, 12.0, FAINT)] {
+            let area = self.round(LEFT as f32, y, CARD.0 as f32, 20.0, 0.0, 0.0).rect;
+            self.text(text, area, Style { language, size, bold: false, ink, align: DWRITE_TEXT_ALIGNMENT_LEADING })?;
+        }
         self.target.EndDraw(None, None)
     }
 
@@ -372,6 +377,10 @@ unsafe fn press(window: HWND, id: i32) {
                 MessageBoxW(Some(window), &HSTRING::from(s.language.text(Text::AutostartFailed)), w!("puwpet"), MB_ICONWARNING);
             }
             PANEL.with_borrow_mut(|p| p.as_mut().unwrap().autostart = settings::autostart());
+        }
+        GITHUB => {
+            ShellExecuteW(Some(window), w!("open"), w!("https://github.com/erikpuw/puwpet"), None, None, SW_SHOWNORMAL);
+            return;
         }
         DOT => s.dot = !s.dot,
         FLAT => s.flat = !s.flat,

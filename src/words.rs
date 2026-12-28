@@ -28,6 +28,7 @@ pub enum Text {
     Done,
     Settings,
     Flat,
+    About,
     Quit,
 }
 
@@ -86,6 +87,7 @@ impl Language {
             Text::Done => ["Xong", "Done", "完成", "완료", "完了", "เสร็จสิ้น"],
             Text::Settings => ["Cài đặt", "Settings", "设置", "설정", "設定", "การตั้งค่า"],
             Text::Flat => ["Tô phẳng", "Flat shading", "平面上色", "평면 채색", "フラット表示", "ลงสีแบบแบน"],
+            Text::About => ["Giới thiệu", "About", "关于", "정보", "情報", "เกี่ยวกับ"],
             Text::Quit => ["Thoát", "Quit", "退出", "종료", "終了", "ออก"],
         })
     }

@@ -68,6 +68,8 @@ Thú cưng có ba cỡ. Ứng dụng có tiếng Việt, Anh, Trung giản thể
 
 Mũi tên chuột được đổi thành chấm đen nhỏ. Thích mũi tên cũ thì tắt "Đổi chuột thành dấu chấm". Bật "Tô phẳng" thì thú cưng trông giống hình hoạt hình hơn.
 
+Mục "Giới thiệu" ở cuối bảng ghi số phiên bản và có nút mở trang GitHub.
+
 ## Nên biết
 
 - Thú cưng đứng đâu, bạn vẫn bấm được thứ nằm dưới nó.

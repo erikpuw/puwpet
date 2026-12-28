@@ -68,6 +68,8 @@ Pets come in three sizes, and puwpet speaks Vietnamese, English, Simplified Chin
 
 Your pointer becomes a small black dot. To keep the white arrow, turn off "Turn the pointer into a dot". "Flat shading" gives your pet a flatter, cartoon look.
 
+"About" at the bottom shows the version and has a button that opens the GitHub page.
+
 ## Good to know
 
 - You can still click anything under your pet.
