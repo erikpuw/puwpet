@@ -53,9 +53,10 @@ We drew every pet in 3D, so it turns to face wherever your mouse goes. Pick a Si
 | Shake the mouse gently | Squints happily and turns around once |
 | Click | Puts a paw on the dot, and a few little lines fly out |
 | Hold left and drag | Pounces on the pointer, then holds it with its front paws while its back legs run |
+| Type on the keyboard | Sits down with a tiny keyboard and types along |
 | Leave the mouse still | Sits, stretches, then falls asleep |
 
-When it stops, your pet sways its tail. Leave it sitting for a while and it meows or barks in writing, in your language.
+When it stops, your pet sways its tail. Leave it sitting for a while and it meows or barks in a small speech bubble, in your language.
 
 ## Settings
 
@@ -73,6 +74,7 @@ Your pointer becomes a small black dot. To keep the white arrow, turn off "Turn 
 - Your pet hides during fullscreen games and videos, and your normal pointer comes back.
 - To quit, right-click the cat icon near the clock.
 - puwpet does not use the internet.
+- When you type, your pet only knows that a key was pressed. It never knows which one.
 
 ## Build
 

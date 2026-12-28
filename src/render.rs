@@ -98,8 +98,8 @@ impl Renderer {
     }
 
     /// Vẽ con thú lên `view`, nền trong suốt.
-    pub(crate) fn paint(&self, view: &ID3D11RenderTargetView, cat: &Animator, pet: Pet, width: u32, height: u32, flat: bool) {
-        let mut constants = rig::build(cat, pet, width * SUPER, height * SUPER, flat);
+    pub(crate) fn paint(&self, view: &ID3D11RenderTargetView, cat: &Animator, pet: Pet, (width, height): (u32, u32), scale: f32, flat: bool) {
+        let mut constants = rig::build(cat, pet, width * SUPER, height * SUPER, scale * SUPER as f32, flat);
         constants.dot = self.dot;
         let c = &self.context;
         unsafe {
@@ -119,7 +119,7 @@ impl Renderer {
         assert_eq!(out.len(), (width * height * 4) as usize);
         self.target((width, height))?;
         let t = self.target.as_ref().unwrap();
-        self.paint(&t.view, cat, pet, width, height, flat);
+        self.paint(&t.view, cat, pet, (width, height), width as f32 / rig::VIEW.0, flat);
         let c = &self.context;
         unsafe {
             c.CopyResource(&t.staging, &t.texture);

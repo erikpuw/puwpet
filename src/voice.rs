@@ -1,4 +1,4 @@
-//! Tiếng kêu hiện thành chữ cạnh đầu khi ngồi lâu, viết theo ngôn ngữ đang chọn.
+//! Tiếng kêu hiện trong bong bóng thoại cạnh đầu khi ngồi lâu, viết theo ngôn ngữ đang chọn.
 use crate::math::smooth;
 use crate::pose::Animator;
 use crate::rig;
@@ -9,11 +9,13 @@ use windows::Win32::Graphics::Direct2D::*;
 use windows::Win32::Graphics::DirectWrite::*;
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Dxgi::IDXGISurface;
+use windows_numerics::{Matrix3x2, Vector2};
 
-const INK: D2D1_COLOR_F = D2D1_COLOR_F { r: 0.2, g: 0.14, b: 0.12, a: 1.0 };
-const RIM: D2D1_COLOR_F = D2D1_COLOR_F { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
+const INK: D2D1_COLOR_F = D2D1_COLOR_F { r: 0.29, g: 0.2, b: 0.18, a: 1.0 };
+const PAPER: D2D1_COLOR_F = D2D1_COLOR_F { r: 1.0, g: 0.985, b: 0.96, a: 1.0 };
 
 pub struct Voice {
+    factory: ID2D1Factory,
     target: ID2D1RenderTarget,
     write: IDWriteFactory,
 }
@@ -30,7 +32,7 @@ impl Voice {
             // Vẽ theo nét thật, không làm tròn vị trí theo điểm ảnh, thì viền mỏng mới đều các phía.
             let exact = write.CreateCustomRenderingParams(1.8, 0.0, 0.0, DWRITE_PIXEL_GEOMETRY_FLAT, DWRITE_RENDERING_MODE_OUTLINE)?;
             target.SetTextRenderingParams(&exact);
-            Ok(Voice { target, write })
+            Ok(Voice { factory, target, write })
         }
     }
 
@@ -40,7 +42,7 @@ impl Voice {
             let (width, height) = (width as f32, height as f32);
             let Settings { pet, language, .. } = chosen;
             // Thú cỡ nhỏ thì chữ vẫn phải đọc được.
-            let size = (16.0 * scale).max(12.0);
+            let size = (16.0 * scale).max(11.0);
             let format = self.write.CreateTextFormat(
                 &HSTRING::from(language.font()),
                 None,
@@ -56,30 +58,48 @@ impl Voice {
             let mut room = DWRITE_TEXT_METRICS::default();
             layout.GetMetrics(&mut room)?;
 
-            // Kêu về phía lưng, chỗ trống cạnh tai, rồi trôi nhẹ lên.
+            // Bong bóng nằm phía lưng, chỗ trống cạnh tai, đuôi chỉ về phía đầu.
+            let away = if cat.heading.cos() <= 0.0 { 1.0 } else { -1.0 };
             let (x, y) = rig::head(cat, pet);
-            let rim = size * 0.04;
-            let beside = 19.0 * scale;
-            let x = width / 2.0 + x * scale + if cat.heading.cos() <= 0.0 { beside } else { -beside - room.width };
-            let y = height / 2.0 - (y + 24.0 + 6.0 * said) * scale - room.height;
-            let x = x.clamp(rim, (width - rim - room.width).max(rim));
-            let y = y.clamp(rim, (height - rim - room.height).max(rim));
-            let fade = smooth(0.0, 0.12, said) * smooth(1.0, 0.75, said);
+            let (x, y) = (width / 2.0 + x * scale, height / 2.0 - y * scale);
+            let line = (size * 0.1).max(1.0);
+            let (w, h) = (room.width + size * 1.05, room.height + size * 0.2);
+            let edge = line + 1.0;
+            let left = (x + away * (15.0 * scale + w / 2.0) - w / 2.0).clamp(edge, (width - edge - w).max(edge));
+            let top = (y - 27.0 * scale - h).max(edge);
+            let (right, bottom) = (left + w, top + h);
+            let tip = Vector2 { X: if away > 0.0 { left + w * 0.16 } else { right - w * 0.16 }, Y: bottom + size * 0.42 };
+
+            // Bật ra hơi quá đà rồi về đúng cỡ, đung đưa nhẹ, hết lời thì thu lại chỗ đầu đuôi.
+            let open = smooth(0.0, 0.09, said) * smooth(1.0, 0.93, said);
+            let pop = open * (1.0 + 0.1 * smooth(0.03, 0.09, said) * smooth(0.18, 0.09, said));
+            let tilt = away * (5.0 + 2.5 * (said * 14.0).sin()).to_radians();
+            let (s, c) = (tilt.sin() * pop, tilt.cos() * pop);
+            let about_tip = Matrix3x2 { M11: c, M12: s, M21: -s, M22: c, M31: tip.X - tip.X * c + tip.Y * s, M32: tip.Y - tip.X * s - tip.Y * c };
+
+            let tail = self.factory.CreatePathGeometry()?;
+            let path = tail.Open()?;
+            let root = |k: f32| Vector2 { X: tip.X + away * size * k, Y: bottom - line };
+            path.BeginFigure(root(0.12), D2D1_FIGURE_BEGIN_FILLED);
+            path.AddLine(tip);
+            path.AddLine(root(0.72));
+            path.EndFigure(D2D1_FIGURE_END_CLOSED);
+            path.Close()?;
+            let round = D2D1_ROUNDED_RECT { rect: D2D_RECT_F { left, top, right, bottom }, radiusX: h * 0.48, radiusY: h * 0.48 };
+            let soft = self.factory.CreateStrokeStyle(&D2D1_STROKE_STYLE_PROPERTIES { lineJoin: D2D1_LINE_JOIN_ROUND, ..Default::default() }, None)?;
 
             self.target.BeginDraw();
-            let brush = self.target.CreateSolidColorBrush(&RIM, None)?;
-            brush.SetOpacity(fade);
-            let write = |dx: f32, dy: f32| {
-                let area = D2D_RECT_F { left: x + dx, top: y + dy, right: x + dx + room.width + 1.0, bottom: y + dy + room.height };
-                self.target.DrawText(&text, &format, &area, &brush, D2D1_DRAW_TEXT_OPTIONS_NO_SNAP, DWRITE_MEASURING_MODE_NATURAL);
-            };
-            // Viền trắng để đọc được trên nền tối.
-            for i in 0..12 {
-                let (s, c) = (i as f32 * std::f32::consts::TAU / 12.0).sin_cos();
-                write(c * rim, s * rim);
-            }
+            self.target.SetTransform(&about_tip);
+            let brush = self.target.CreateSolidColorBrush(&INK, None)?;
+            // Tô viền cả hai mảnh trước, đổ nền sau thì chỗ nối không còn vạch.
+            self.target.DrawRoundedRectangle(&round, &brush, line * 2.0, None);
+            self.target.DrawGeometry(&tail, &brush, line * 2.0, &soft);
+            brush.SetColor(&PAPER);
+            self.target.FillRoundedRectangle(&round, &brush);
+            self.target.FillGeometry(&tail, &brush, None);
             brush.SetColor(&INK);
-            write(0.0, 0.0);
+            let area = D2D_RECT_F { left: left + (w - room.width) / 2.0, top: top + (h - room.height) / 2.0, right: right + size, bottom };
+            self.target.DrawText(&text, &format, &area, &brush, D2D1_DRAW_TEXT_OPTIONS_NO_SNAP, DWRITE_MEASURING_MODE_NATURAL);
             self.target.EndDraw(None, None)?;
         }
         Ok(())

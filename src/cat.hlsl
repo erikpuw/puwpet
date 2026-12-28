@@ -14,6 +14,7 @@ cbuffer Cat : register(b0) {
     float4 zzz[3];   // chữ z khi ngủ: vị trí, cỡ, độ đậm
     float4 sparks;   // vạch bắn ra khi vỗ: tâm, độ xa, hướng
     float4 dot_at;   // dấu chấm dưới bàn chân: vị trí, bán kính, viền
+    float4 desk;     // bàn phím nhỏ: hiện ra bao nhiêu, nằm trước thân bao xa
 };
 static const float SP = 0.3335, CP = 0.94275;
 
@@ -367,6 +368,54 @@ float4 snout_beads(float4 pixel, float3 ro, float3 dir, float depth) {
     return pixel;
 }
 
+// Bàn phím nhỏ là hộp bo góc, mặt nghiêng về phía người xem cho thấy phím.
+static const float3 KEYBOARD = float3(8.5, 23, 1.5);
+float keyboard_at(float3 p) {
+    float3 q = abs(p) - KEYBOARD + 1.2;
+    return length(max(q, 0)) + min(max(q.x, max(q.y, q.z)), 0) - 1.2;
+}
+float4 keyboard(float4 pixel, float3 ro, float3 dir, float depth) {
+    // Bóng trên mặt đất.
+    float3 g = ro - dir * (ro.z / dir.z) - float3(desk.y, 0, 0);
+    float2 rim = abs(g.xy) - KEYBOARD.xy * desk.x + 2;
+    pixel.a += (1 - pixel.a) * .3 * ss(4, -2, length(max(rim, 0)) + min(max(rim.x, rim.y), 0) - 2) * desk.x;
+
+    float s, c;
+    sincos(.32, s, c);
+    float3 x = float3(c, 0, -s), z = float3(s, 0, c), q = (ro - float3(desk.y, 0, 4.3 * desk.x)) / desk.x;
+    float3 o = float3(dot(q, x), q.y, dot(q, z)), v = float3(dot(dir, x), dir.y, dot(dir, z));
+    float t = max(-dot(o, v) - 20, 0), d = 1;
+    [loop] for (int i = 0; i < 24 && d > .02 && t < 200; i++) {
+        d = keyboard_at(o + v * t);
+        t += d;
+    }
+    if (d > .1) return pixel;
+    float3 p = o + v * t, col = rgb(74, 66, 88);
+    if (p.z > KEYBOARD.z - .3) {
+        // Bốn hàng mười một phím; hàng gần con thú có phím cách dài.
+        float2 cell = float2((p.x + 7.4) / 3.7, (p.y + 21.45) / 3.9);
+        float2 id = floor(cell), at = frac(cell) - .5;
+        float wide = 0;
+        if (id.x == 0 && id.y > 2 && id.y < 8) {
+            at.y = cell.y - 5.5;
+            wide = 2;
+        }
+        if (all(cell > 0) && cell.x < 4 && cell.y < 11) {
+            float soft = .3 / (view.z * desk.x), e = max(abs(at.x) - .38, abs(at.y) - .4 - wide);
+            float3 cap = rgb(250, 244, 236);
+            if (id.x == 0 && wide > 0) cap = rgb(255, 176, 186);
+            else if (id.x == 3 && id.y == 0) cap = rgb(134, 200, 240);
+            else if (id.x == 1 && id.y == 10) cap = rgb(255, 214, 120);
+            col = lerp(col, cap, ss(soft * .5, -soft * .5, e));
+        }
+    } else {
+        col *= .72;
+    }
+    float4 paint = float4(pow(col, 1 / 2.2), 1);
+    // Bàn tay ở gần hơn thì che bàn phím; mép tay còn hở thì thấy phím phía sau.
+    return t * desk.x < depth ? paint : pixel + paint * (1 - pixel.a);
+}
+
 // Râu mảnh hơn một điểm ảnh nên vẽ thẳng lên hình, chỉ so độ sâu để đầu che được râu phía sau.
 float4 pet(float2 uv) {
     if (any(uv < clip_box.xy) || any(uv > clip_box.zw)) return 0;
@@ -376,6 +425,7 @@ float4 pet(float2 uv) {
     float4 pixel = body(ro, dir, depth);
     pixel = eyes(pixel, ro, dir, depth);
     if (Base.w > 3.5) pixel = snout_beads(pixel, ro, dir, depth);
+    if (desk.x > 0) pixel = keyboard(pixel, ro, dir, depth);
     [loop] for (int i = 0; i < 6; i++) {
         float3 p0 = hair[i * 3].xyz - mid, p1 = hair[i * 3 + 1].xyz - mid, p2 = hair[i * 3 + 2].xyz - mid, from = p0;
         [loop] for (int j = 1; j <= 6; j++) {

@@ -227,3 +227,42 @@ fn bam_chuot_thi_ban_chan_de_len_dau_cham() {
         }
     }
 }
+
+/// Gõ đều tay, mỗi phím cách nhau chừng 0,1 giây.
+fn write(c: &mut Follower, seconds: f32) {
+    for i in 0..(seconds / DT) as usize {
+        c.step(DT, Mouse { typed: i % 6 == 0, ..at(500.0, 500.0) });
+    }
+}
+
+#[test]
+fn go_phim_thi_ngoi_go_theo_ngung_go_moi_ngu() {
+    let mut c = cat();
+    write(&mut c, 40.0);
+    assert_eq!(c.anim.act(), Act::Type, "còn gõ thì chưa được ngủ");
+    assert!(c.anim.desk > 0.95);
+    rest(&mut c, at(500.0, 500.0), 4.0);
+    assert_eq!(c.anim.act(), Act::Sit);
+    assert!(c.anim.desk < 0.02, "gõ xong phải cất bàn phím");
+    rest(&mut c, at(500.0, 500.0), 25.0);
+    assert_eq!(c.anim.act(), Act::Sleep);
+    write(&mut c, 2.5);
+    assert_eq!(c.anim.act(), Act::Type, "đang ngủ mà gõ thì dậy gõ theo");
+}
+
+#[test]
+fn phim_tat_le_thi_khong_lay_ban_phim() {
+    let mut c = cat();
+    for i in 0..180 {
+        c.step(DT, Mouse { typed: i % 90 < 2, ..at(500.0, 500.0) });
+        assert_ne!(c.anim.act(), Act::Type);
+    }
+}
+
+#[test]
+fn dang_go_ma_chuot_di_thi_chay_theo() {
+    let mut c = cat();
+    write(&mut c, 2.0);
+    let seen = drive(&mut c, 1.0, |t| (500.0 + 900.0 * t, 500.0));
+    assert!(seen.contains(&Act::Run), "{seen:?}");
+}

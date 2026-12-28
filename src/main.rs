@@ -121,6 +121,8 @@ fn run() -> Result<()> {
         let timer = CreateWaitableTimerExW(None, None, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS.0)?;
         let (mut last, mut next) = (Instant::now(), Instant::now());
         let mut away = false;
+        // Lần chạm máy gần nhất, và từ đó tới nay chuột có động đậy không.
+        let (mut touched, mut by_mouse) = (last_input(), false);
         loop {
             let mut message = MSG::default();
             while PeekMessageW(&mut message, None, 0, 0, PM_REMOVE).as_bool() {
@@ -135,6 +137,7 @@ fn run() -> Result<()> {
                 DispatchMessageW(&message);
             }
             let stirred = INPUT.with_borrow_mut(|i| std::mem::take(&mut i.stirred));
+            by_mouse |= stirred;
             let now = Instant::now();
             if stirred {
                 next = next.min(last + Duration::from_micros(16_600));
@@ -159,6 +162,7 @@ fn run() -> Result<()> {
                 continue;
             }
             // Hộp xin quyền hay màn hình khóa đang hiện thì không đọc được chuột: trả con trỏ gốc, chờ rồi thử lại.
+            let before = pointer;
             if GetCursorPos(&mut pointer).is_err() {
                 dot.set(Look::Arrow)?;
                 next = now + Duration::from_millis(250);
@@ -175,16 +179,18 @@ fn run() -> Result<()> {
             }
             let chosen = settings::current();
             cat.anim.dog = chosen.pet.is_dog();
-            let state = INPUT.with_borrow_mut(|i| read_mouse(i, pointer));
+            let mut state = INPUT.with_borrow_mut(|i| read_mouse(i, pointer));
+            // Có người chạm máy mà không phải chuột thì là gõ phím.
+            by_mouse |= pointer != before || state.any_down;
+            state.typed = std::mem::replace(&mut touched, last_input()) != touched && !std::mem::take(&mut by_mouse);
             let mut elapsed = (now - last).as_secs_f32().clamp(0.001, 0.25);
             last = now;
             // Chia nhỏ quãng nghỉ dài; nút bấm và con lăn chỉ tính một lần.
-            let mut state = state;
             while elapsed > 0.0 {
                 let dt = elapsed.min(0.05);
                 cat.step(dt, state);
                 elapsed -= dt;
-                state = Mouse { left_clicks: 0, right_clicks: 0, middle_clicks: 0, scroll: 0.0, ..state };
+                state = Mouse { left_clicks: 0, right_clicks: 0, middle_clicks: 0, scroll: 0.0, typed: false, ..state };
             }
             // Bàn chân phải đè lên chấm, mà con trỏ luôn nằm trên cùng: lúc đó giấu con trỏ và tự vẽ chấm bên dưới.
             let under_paw = if chosen.dot && cat.anim.pressing() && over_arrow() {
@@ -232,6 +238,13 @@ unsafe fn run_at_full_speed() {
         StateMask: 0,
     };
     let _ = SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, (&raw const state).cast(), size_of_val(&state) as u32);
+}
+
+/// Lúc nào có người chạm máy lần cuối. Windows chỉ cho biết thời điểm, không cho biết phím nào.
+unsafe fn last_input() -> u32 {
+    let mut last = LASTINPUTINFO { cbSize: size_of::<LASTINPUTINFO>() as u32, ..Default::default() };
+    let _ = GetLastInputInfo(&mut last);
+    last.dwTime
 }
 
 /// Lớp kính của puwbar và puw-notch chụp màn hình phía sau (Desktop Duplication) rồi vẽ lại, nên con thú đứng trên kính sẽ hiện thêm bóng trong kính.
@@ -305,6 +318,7 @@ unsafe fn read_mouse(input: &mut Input, at: POINT) -> Mouse {
         any_down: left_down || down(VK_RBUTTON, input.right) || down(VK_MBUTTON, input.middle),
         scroll: input.wheel,
         busy,
+        typed: false,
     };
     (input.left, input.right, input.middle, input.wheel) = (0, 0, 0, 0.0);
     state

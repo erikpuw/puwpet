@@ -53,9 +53,10 @@ Con nào cũng được vẽ 3D, chuột đi hướng nào thì quay người th
 | Lắc chuột nhẹ | Lim dim mắt, xoay một vòng |
 | Bấm chuột | Đặt chân lên chấm, bắn ra mấy vạch nhỏ |
 | Giữ chuột trái và kéo | Nhảy vồ lấy chuột, rồi hai chân trước giữ chặt, hai chân sau chạy theo |
+| Gõ phím | Ngồi xuống, lấy bàn phím nhỏ ra gõ theo |
 | Để yên chuột | Ngồi xuống, vươn vai, rồi ngủ |
 
-Đứng lại thì thú cưng lắc đuôi. Ngồi lâu, nó kêu một tiếng bằng chữ, theo ngôn ngữ bạn chọn.
+Đứng lại thì thú cưng lắc đuôi. Ngồi lâu, nó kêu một tiếng trong bong bóng thoại nhỏ, theo ngôn ngữ bạn chọn.
 
 ## Cài đặt
 
@@ -73,6 +74,7 @@ Mũi tên chuột được đổi thành chấm đen nhỏ. Thích mũi tên cũ
 - Chơi game hay xem phim toàn màn hình thì thú cưng tự ẩn, mũi tên chuột trở lại.
 - Muốn thoát, bấm chuột phải vào biểu tượng mèo ở góc đồng hồ.
 - puwpet không dùng mạng.
+- Khi bạn gõ, thú cưng chỉ biết là có phím vừa được bấm, không biết phím nào.
 
 ## Tự đóng gói
 

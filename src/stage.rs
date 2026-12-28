@@ -3,7 +3,7 @@
 use crate::dot;
 use crate::follow::Follower;
 use crate::render::Renderer;
-use crate::rig::{feet_below_center, VIEW};
+use crate::rig::feet_below_center;
 use crate::settings::Settings;
 use crate::voice::Voice;
 use windows::core::{Interface, Result};
@@ -15,6 +15,8 @@ use windows::Win32::Graphics::Dxgi::*;
 use windows::Win32::System::Threading::WaitForSingleObject;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
+/// Cỡ cửa sổ theo đơn vị khung xương: rộng hơn khung của con thú để bong bóng thoại có chỗ.
+const ROOM: (f32, f32) = (190.0, 178.0);
 /// Chờ khung trước lên màn hình lâu nhất chừng này mili giây, quá thì để lượt sau vẽ.
 const PATIENCE: u32 = 8;
 
@@ -83,7 +85,7 @@ impl Stage {
                 return Ok(false);
             }
             self.renderer.dot = dot.unwrap_or_default();
-            self.renderer.paint(&screen.view, &cat.anim, chosen.pet, screen.width, screen.height, chosen.flat);
+            self.renderer.paint(&screen.view, &cat.anim, chosen.pet, (screen.width, screen.height), screen.scale, chosen.flat);
             if let Some(said) = cat.anim.voice() {
                 if screen.voice.is_none() {
                     screen.voice = Some(Voice::new(&screen.swap.GetBuffer(0)?)?);
@@ -110,7 +112,7 @@ impl Stage {
 
 impl Screen {
     unsafe fn new(renderer: &Renderer, scale: f32) -> Result<Self> {
-        let (width, height) = ((VIEW.0 * scale).round() as u32, (VIEW.1 * scale).round() as u32);
+        let (width, height) = ((ROOM.0 * scale).round() as u32, (ROOM.1 * scale).round() as u32);
         let factory: IDXGIFactory2 = renderer.device.cast::<IDXGIDevice>()?.GetAdapter()?.GetParent()?;
         let desc = DXGI_SWAP_CHAIN_DESC1 {
             Width: width,

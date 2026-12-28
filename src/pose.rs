@@ -26,6 +26,7 @@ pub enum Act {
     Purr,
     Roll,
     Fall,
+    Type,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,6 +59,8 @@ enum Figure {
     Ball,
     /// Nằm ngửa phơi bụng.
     Belly,
+    /// Ngồi chồm tới, hai tay đặt trên bàn phím.
+    Desk,
 }
 
 /// Trong khoảng `from..to` giây thì chuyển sang dáng `figure`; mắt đổi khi đi được nửa đường.
@@ -96,6 +99,7 @@ impl Act {
             Act::Drag => const { &[key(0.0, 0.0, Stand, Open), key(0.0, 0.07, Leap, Open), key(0.08, CAUGHT, Grab, Open)] },
             Act::Purr => const { &[key(0.0, 0.0, Knead, Happy), key(1.9, 2.15, Stand, Open)] },
             Act::Roll => const { &[key(0.0, 0.0, Ball, Open)] },
+            Act::Type => const { &[key(0.0, 0.0, Desk, Open)] },
             Act::Fall => const {
                 &[key(0.0, 0.0, Brace, Dizzy), key(0.85, 1.15, Belly, Dizzy), key(2.3, 2.7, Sit, Open)]
             },
@@ -104,7 +108,7 @@ impl Act {
     /// Động tác tự hết sau bao lâu; không có thì diễn mãi.
     pub fn duration(self) -> Option<f32> {
         match self {
-            Act::Idle | Act::Walk | Act::Run | Act::Sit | Act::Wait | Act::Sleep | Act::Drag | Act::Roll => None,
+            Act::Idle | Act::Walk | Act::Run | Act::Sit | Act::Wait | Act::Sleep | Act::Drag | Act::Roll | Act::Type => None,
             Act::Fall => Some(3.1),
             _ => self.keys().last().map(|k| k.to),
         }
@@ -117,7 +121,7 @@ impl Act {
         match self {
             Act::LeftPaw | Act::RightPaw | Act::BothPaws | Act::Drag => (42.0, 1.0),
             Act::Walk | Act::Run | Act::Roll => (18.0, 0.9),
-            Act::Sit | Act::Wait | Act::Sleep => (12.0, 0.8),
+            Act::Sit | Act::Wait | Act::Sleep | Act::Type => (12.0, 0.8),
             _ => (14.0, 0.75),
         }
     }
@@ -165,6 +169,12 @@ const WAG: f32 = 10.0;
 /// Chỗ bàn chân trước bên trái đặt xuống khi vỗ chuột và khi vồ con mồi.
 const SLAP: V3 = V3(34.0, 4.6, 5.7);
 const HOLD: V3 = V3(37.0, 4.6, 7.5);
+
+/// Tâm bàn phím nằm trước thân bao xa, và một lần nhấc tay gõ kéo dài bao lâu.
+pub const DESK: f32 = 25.0;
+const KEYSTROKE: f32 = 0.16;
+/// Các phím mà một tay lần lượt với tới: lên hàng trên (+) hay xuống hàng dưới (-), và ra ngoài (+) hay vào giữa (-).
+const KEYS: [(f32, f32); 7] = [(5.0, 1.0), (-3.0, 6.0), (1.5, -2.5), (6.0, 7.5), (-3.5, 0.0), (3.0, 4.0), (-0.5, 8.5)];
 
 /// Chuỗi khớp cong đều: hướng ở gốc, và từ gốc tới ngọn đổi hướng thêm bao nhiêu.
 #[derive(Clone, Copy, Debug)]
@@ -348,6 +358,13 @@ pub struct Animator {
     phase: f32,
     beat: f32,
     pub held: bool,
+    /// Bàn phím nhỏ đã hiện ra bao nhiêu, 0..1.
+    pub desk: f32,
+    /// Mỗi tay đã nhấc lên gõ bao lâu, và tay nào gõ tiếp.
+    strokes: [f32; 2],
+    next_hand: usize,
+    /// Đã gõ bao nhiêu cái, để biết mỗi tay đang ở phím nào trong `KEYS`.
+    struck: usize,
     pub roll_speed: f32,
     roll_angle: f32,
     /// Mèo đang choáng dần khi chuột quay vòng, 0..1.
@@ -386,6 +403,10 @@ impl Animator {
             phase: 0.0,
             beat: 0.0,
             held: false,
+            desk: 0.0,
+            strokes: [KEYSTROKE; 2],
+            next_hand: 0,
+            struck: 0,
             roll_speed: 0.0,
             roll_angle: 0.0,
             daze: 0.0,
@@ -425,8 +446,22 @@ impl Animator {
         }
     }
 
+    /// Gõ một cái, hai tay thay phiên. Tay chưa kịp hạ xuống thì bỏ qua.
+    pub fn strike(&mut self) {
+        if self.strokes[self.next_hand] >= KEYSTROKE {
+            self.strokes[self.next_hand] = 0.0;
+            self.next_hand = 1 - self.next_hand;
+            self.struck += 1;
+        }
+    }
+
     pub fn step(&mut self, dt: f32) {
         self.time += dt;
+        let desk = if self.act == Act::Type { 1.0 } else { 0.0 };
+        self.desk += (desk - self.desk) * (1.0 - (-14.0 * dt).exp());
+        for stroke in &mut self.strokes {
+            *stroke = (*stroke + dt).min(KEYSTROKE);
+        }
         self.t += dt;
         self.swung += dt;
         if self.held && self.act.is_paw() {
@@ -541,6 +576,7 @@ impl Animator {
             Act::Wait => self.fidget(&mut p),
             Act::Fall => self.reel(&mut p),
             Act::Roll => p.tumble = self.roll_angle,
+            Act::Type => self.type_away(&mut p),
             _ => {}
         }
         self.breathe(&mut p);
@@ -619,6 +655,26 @@ impl Animator {
         }
     }
 
+    /// Tay nào gõ thì nhấc lên, với sang phím khác rồi hạ xuống; vai và đầu ngả theo tay.
+    fn type_away(&self, p: &mut Stance) {
+        for (i, stroke) in self.strokes.iter().enumerate() {
+            let side = if i == 0 { 1.0 } else { -1.0 };
+            // Hai tay đi lệch nhau trong `KEYS` nên không múa giống nhau.
+            let turn = (self.struck + 1 - i) / 2 + i * 3;
+            let (from, to) = (KEYS[turn % KEYS.len()], KEYS[(turn + 1) % KEYS.len()]);
+            let go = smooth(0.0, 0.85, stroke / KEYSTROKE);
+            let (far, out) = (from.0 + (to.0 - from.0) * go, from.1 + (to.1 - from.1) * go);
+            let up = (stroke / KEYSTROKE * PI).sin();
+            // Mặt phím dốc xuống về phía xa.
+            p.paws[i] = p.paws[i] + V3(far, out * side, 3.4 * up - far * 0.33);
+            p.back.pitch -= far * 0.006;
+            p.back.coil += out * side * 0.008;
+            p.neck = p.neck + V3(far * 0.12, out * side * 0.16, -0.7 * up);
+            p.roll -= side * (0.03 * up + out * 0.008);
+            p.yaw += side * out * 0.012;
+        }
+    }
+
     /// Loạng choạng, ngã ngửa co giật chân, rồi ngồi dậy lắc đầu cho tỉnh.
     fn reel(&self, p: &mut Stance) {
         let drunk = smooth(1.1, 0.8, self.t);
@@ -658,6 +714,8 @@ impl Animator {
         let most = match self.act {
             Act::Sit | Act::Wait => 0.52,
             Act::Idle | Act::Walk => 0.26,
+            // Vừa nhìn người xem vừa ngó bàn phím.
+            Act::Type => 0.3,
             _ => return,
         };
         p.yaw += most * (wrap(-FRAC_PI_2 - self.heading) / most).tanh();
@@ -718,6 +776,14 @@ impl Animator {
                 } else {
                     p.tail = Chain { pitch: 0.0, yaw: PI - 1.67 * side, bend: 0.1, coil: -1.95 * side, length: 45.0, ..p.tail };
                 }
+            }
+            Figure::Desk => {
+                p = self.figure(Figure::Sit);
+                p.back.pitch = 0.98;
+                p.neck = V3(8.0, 0.0, 22.0);
+                p.paws[0] = V3(DESK - 4.0, 8.5, 10.5);
+                p.paws[1] = V3(DESK - 4.0, -8.5, 10.5);
+                p.pitch = -0.12;
             }
             Figure::Curl => {
                 // Cuộn tròn, dựng với mặt hướng -y rồi xoay cho mặt luôn về phía người xem.
@@ -847,6 +913,35 @@ mod tests {
         assert_eq!(calls, 1);
         cat.play(Act::Idle, true);
         assert!(cat.voice().is_none(), "đứng dậy thì thôi kêu");
+    }
+
+    #[test]
+    fn go_phim_thi_hai_tay_chay_khap_ban_phim_khong_giat() {
+        let mut cat = Animator::new(-2.52);
+        cat.play(Act::Type, true);
+        for _ in 0..90 {
+            cat.step(1.0 / 60.0);
+        }
+        let (mut low, mut high, mut before) = ([[f32::MAX; 2]; 2], [[f32::MIN; 2]; 2], cat.pose.paws);
+        for i in 0..240 {
+            if i % 6 == 0 {
+                cat.strike();
+            }
+            cat.step(1.0 / 60.0);
+            for hand in 0..2 {
+                let at = cat.pose.paws[hand];
+                assert!((at - before[hand]).len() < 4.5, "tay nhảy cóc: {:?} -> {at:?}", before[hand]);
+                for (axis, value) in [at.0, at.1].into_iter().enumerate() {
+                    low[hand][axis] = low[hand][axis].min(value);
+                    high[hand][axis] = high[hand][axis].max(value);
+                }
+            }
+            before = cat.pose.paws;
+        }
+        for hand in 0..2 {
+            assert!(high[hand][0] - low[hand][0] > 7.0, "phải với lên xuống các hàng phím");
+            assert!(high[hand][1] - low[hand][1] > 5.0, "phải với qua lại");
+        }
     }
 
     #[test]

@@ -2,7 +2,7 @@
 use crate::follow::GROUND;
 use crate::math::{smooth, V3};
 use crate::pet::{Pet, Shape, COLORS};
-use crate::pose::{Act, Animator, Eyes, Pose, SPINE, TAIL};
+use crate::pose::{Act, Animator, Eyes, Pose, DESK, SPINE, TAIL};
 use std::f32::consts::PI;
 
 const LEGS: usize = 9;
@@ -47,6 +47,8 @@ pub struct Constants {
     /// Vạch bắn ra khi vỗ: tâm, độ xa 0..1 (0 là không có), hướng.
     sparks: F4,
     pub dot: F4,
+    /// Bàn phím nhỏ: hiện ra bao nhiêu (0 là không có), nằm trước thân bao xa.
+    desk: F4,
 }
 
 /// Khoảng cách từ tâm khung vẽ xuống chân mèo, theo đơn vị khung xương.
@@ -100,7 +102,8 @@ fn with(v: V3, w: f32) -> F4 {
     [v.0, v.1, v.2, w]
 }
 
-pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, flat: bool) -> Constants {
+/// `scale` là số điểm ảnh trên mỗi đơn vị khung xương; con thú nằm giữa khung.
+pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat: bool) -> Constants {
     let shape = pet.shape();
     let fluff = if shape.furry { 8.0 } else { 0.0 };
     let p = &fitted(&cat.pose, shape);
@@ -206,7 +209,14 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, flat: bool) -> C
         clip[2] = clip[2].max(x + r + 5.0 + e[2].max(0.0) * 0.5);
         clip[3] = clip[3].max(y + r);
     }
-    let scale = width as f32 / VIEW.0;
+    let desk = if cat.desk > 0.02 { cat.desk } else { 0.0 };
+    if desk > 0.0 {
+        // Khớp với cỡ bàn phím trong cat.hlsl, thêm chỗ cho bóng.
+        for (x, y) in [(-13.0, -27.0), (-13.0, 27.0), (13.0, -27.0), (13.0, 27.0)] {
+            let (x, y) = on_screen(V3(DESK + x, y, 0.0));
+            clip = [clip[0].min(x), clip[1].min(y), clip[2].max(x), clip[3].max(y + 10.0)];
+        }
+    }
     let mode = cat.eyes();
     // Ngủ thì thụt lưỡi, chạy thì lưỡi phập phồng theo nhịp thở.
     let tongue = match cat.act() {
@@ -236,6 +246,7 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, flat: bool) -> C
         letters: letters(cat, on_screen(place(p, p.head))),
         sparks: sparks(cat),
         dot: [0.0; 4],
+        desk: [desk, DESK, 0.0, 0.0],
     }
 }
 
@@ -291,14 +302,14 @@ mod tests {
     fn vo_chuot_thi_co_vach_ban_ra_roi_tat() {
         for heading in [-2.52, -0.62, 0.0, 3.0] {
             let mut cat = Animator::new(heading);
-            assert_eq!(build(&cat, Pet::Siamese, 148, 140, false).sparks[2], 0.0);
+            assert_eq!(build(&cat, Pet::Siamese, 148, 140, 1.0, false).sparks[2], 0.0);
             cat.play(Act::LeftPaw, true);
             // Giữ chuột thì chân vẫn đè nhưng vạch phải tắt.
             cat.held = true;
             let mut seen = 0;
             for _ in 0..60 {
                 cat.step(1.0 / 60.0);
-                let [x, y, far, _] = build(&cat, Pet::Siamese, 148, 140, false).sparks;
+                let [x, y, far, _] = build(&cat, Pet::Siamese, 148, 140, 1.0, false).sparks;
                 if far > 0.0 {
                     seen += 1;
                     assert!(x.abs() + 24.0 < VIEW.0 / 2.0 && y.abs() + 24.0 < VIEW.1 / 2.0, "vạch ra ngoài khung: {x} {y}");
@@ -316,12 +327,12 @@ mod tests {
                 let mut cat = Animator::new(heading);
                 cat.play(Act::Sit, true);
                 cat.step(0.1);
-                assert!(build(&cat, pet, 148, 140, false).letters.iter().all(|z| z[3] == 0.0), "ngồi thì không có chữ");
+                assert!(build(&cat, pet, 148, 140, 1.0, false).letters.iter().all(|z| z[3] == 0.0), "ngồi thì không có chữ");
                 cat.play(Act::Sleep, true);
                 let mut seen = 0;
                 for _ in 0..600 {
                     cat.step(1.0 / 60.0);
-                    for z in build(&cat, pet, 148, 140, false).letters.iter().filter(|z| z[3] > 0.0) {
+                    for z in build(&cat, pet, 148, 140, 1.0, false).letters.iter().filter(|z| z[3] > 0.0) {
                         seen += 1;
                         assert!(z[0].abs() + z[2] < VIEW.0 / 2.0 && z[1].abs() + z[2] < VIEW.1 / 2.0, "{pet:?} chữ ra ngoài khung: {z:?}");
                     }

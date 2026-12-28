@@ -18,6 +18,8 @@ pub struct Mouse {
     /// Số nấc con lăn, dương là cuộn lên.
     pub scroll: f32,
     pub busy: bool,
+    /// Vừa có gõ phím. Phím nào thì không ai biết.
+    pub typed: bool,
 }
 
 /// Từ thân tới chỗ chuột khi đứng yên, tính theo đơn vị khung xương.
@@ -30,6 +32,11 @@ const REST_RIGHT: f32 = -FRAC_PI_2 + 0.95;
 
 /// Để chuột yên bao nhiêu giây thì làm gì.
 const RESTING: [(f32, Act); 5] = [(0.0, Act::Idle), (3.0, Act::Sit), (13.0, Act::Stretch), (14.5, Act::Sit), (25.0, Act::Sleep)];
+
+/// Gõ ngớt chừng này giây thì cất bàn phím.
+const TYPING: f32 = 2.5;
+/// Gõ liền mấy cái mới lấy bàn phím ra, để phím tắt lẻ không làm phiền. Mỗi phím có lúc nhấn và lúc nhả.
+const WARMED_UP: f32 = 4.0;
 
 /// Trí nhớ về chuột. Độ dài tính theo đơn vị khung xương, trục y hướng lên.
 #[derive(Default)]
@@ -106,6 +113,9 @@ pub struct Follower {
     wanted: f32,
     idle: f32,
     since_scroll: f32,
+    since_key: f32,
+    /// Gần đây gõ bao nhiêu cái, phai dần.
+    keys: f32,
     /// Chỗ bấm chuột trái xuống, và đã kéo đi hay chưa.
     pressed: Option<(f32, f32)>,
     dragging: bool,
@@ -127,6 +137,8 @@ impl Follower {
             wanted: REST_LEFT,
             idle: 0.0,
             since_scroll: f32::MAX,
+            since_key: f32::MAX,
+            keys: 0.0,
             pressed: None,
             dragging: false,
             steady: 0.0,
@@ -160,6 +172,18 @@ impl Follower {
         self.idle = if touched { 0.0 } else { self.idle + dt };
         self.since_scroll = if m.scroll != 0.0 { 0.0 } else { self.since_scroll + dt };
         self.steady -= dt;
+        self.keys *= (-dt / 1.5).exp();
+        if touched {
+            self.keys = 0.0;
+        }
+        if m.typed {
+            self.keys += 1.0;
+            // Còn gõ thì còn thức: gõ xong ngồi lại, rồi mới tính giờ đi ngủ.
+            self.idle = self.idle.min(RESTING[1].0);
+            self.anim.strike();
+        }
+        let typing = self.anim.act() == Act::Type || self.keys >= WARMED_UP;
+        self.since_key = if m.typed && typing { 0.0 } else { self.since_key + dt };
 
         self.memory.watch(m.x, m.y, self.scale, dt);
         if self.down() || self.steady > 0.0 {
@@ -261,8 +285,12 @@ impl Follower {
             let fast = self.anim.travel > if act == Act::Run { 165.0 } else { 235.0 };
             return (if fast { Act::Run } else { Act::Walk }, false);
         }
-        if act == Act::Sleep && self.idle < 0.1 {
+        let typing = self.since_key < TYPING;
+        if act == Act::Sleep && (self.idle < 0.1 || typing) {
             return (Act::Wake, false);
+        }
+        if typing {
+            return (Act::Type, false);
         }
         if m.busy {
             return (Act::Wait, false);

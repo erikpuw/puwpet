@@ -43,6 +43,8 @@ fn main() {
         (Act::Fall, 1.6, -0.35),
         (Act::Fall, 2.6, -2.8),
         (Act::Wait, 1.0, -2.52),
+        (Act::Type, 1.0, -2.52),
+        (Act::Type, 1.0, -0.62),
     ];
     let mut all = vec![];
     for (act, seconds, heading) in &shots {
@@ -56,6 +58,9 @@ fn main() {
             _ => 0.0,
         };
         for _ in 0..(seconds * 120.0) as usize {
+            if *act == Act::Type {
+                a.strike();
+            }
             a.step(1.0 / 120.0);
         }
         r.dot = match rig::touch(&a) {

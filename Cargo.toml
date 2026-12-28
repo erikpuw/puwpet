@@ -13,6 +13,10 @@ description = "Mèo Xiêm chạy theo chuột trên desktop Windows"
 license = "MIT"
 publish = false
 
+[dependencies]
+# Kiểu điểm và phép xoay mà Direct2D nhận, đã đi kèm windows.
+windows-numerics = "0.3.1"
+
 [dependencies.windows]
 version = "0.62.2"
 features = [
