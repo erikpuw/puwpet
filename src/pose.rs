@@ -49,7 +49,7 @@ enum Figure {
     Bow,
     /// Rướn người tới trước, duỗi hai chân sau.
     Reach,
-    /// Giơ tay lên trước khi vỗ.
+    /// Giơ tay lên trước khi vỗ, thân vẫn đứng yên.
     Raise,
     Slap,
     Leap,
@@ -166,9 +166,13 @@ impl Gait {
 const SWAY: f32 = 4.5;
 const WAG: f32 = 10.0;
 
-/// Chỗ bàn chân trước bên trái đặt xuống khi vỗ chuột và khi vồ con mồi.
-const SLAP: V3 = V3(34.0, 4.6, 5.7);
+/// Chỗ bàn chân trước bên trái đặt xuống khi vồ con mồi và khi vỗ chuột bằng hai tay.
 const HOLD: V3 = V3(37.0, 4.6, 7.5);
+const SLAP: V3 = V3(HOLD.0, HOLD.1, 5.7);
+/// Từ cổ tay tới giữa bàn chân.
+const TOE: f32 = 1.9;
+/// Từ thân tới chỗ chuột khi đứng yên. Đúng tầm tay với, nên vỗ hay buông con mồi thì thân cũng không phải xê dịch.
+pub const REST: V3 = V3(HOLD.0 + TOE, 0.0, 0.0);
 
 /// Tâm bàn phím nằm trước thân bao xa, và một lần nhấc tay gõ kéo dài bao lâu.
 pub const DESK: f32 = 25.0;
@@ -533,14 +537,10 @@ impl Animator {
 
     /// Điểm phải nằm đúng chỗ chuột khi vỗ hoặc ôm. Chuột luôn nằm dưới bàn chân.
     pub fn touch(&self) -> Option<V3> {
-        let (paw, side, up) = match self.act {
-            Act::LeftPaw => (SLAP, 1.0, 0.5),
-            Act::RightPaw => (SLAP, -1.0, 0.5),
-            Act::BothPaws => (SLAP, 0.0, 0.5),
-            Act::Drag => (HOLD, 0.0, 2.5),
-            _ => return None,
-        };
-        Some(V3(paw.0 + 1.9, paw.1 * side, up))
+        match self.act {
+            Act::Drag => Some(REST + V3(0.0, 0.0, 2.5)),
+            act => act.is_paw().then_some(REST),
+        }
     }
 
     pub fn eyes(&self) -> Eyes {
@@ -736,6 +736,7 @@ impl Animator {
         let most = match self.act {
             Act::Sit | Act::Wait => 0.52,
             Act::Idle | Act::Walk => 0.26,
+            act if act.is_paw() => 0.26,
             // Vừa nhìn người xem vừa ngó bàn phím.
             Act::Type => 0.3,
             _ => return,
@@ -762,7 +763,7 @@ impl Animator {
 
     fn figure(&self, figure: Figure) -> Stance {
         let side = self.side;
-        // Bên nào giơ tay: hai tay cùng lúc thì nhấc cả người.
+        // Bên nào giơ tay. Một tay thì đưa vào giữa, chỗ có chuột.
         let (left, right) = (self.act != Act::RightPaw, self.act != Act::LeftPaw);
         let both = left && right;
         let hands = |p: &mut Stance, at: V3| {
@@ -844,20 +845,8 @@ impl Animator {
                 p.swing = 0.2;
                 p.pitch = 0.2;
             }
-            Figure::Raise => {
-                hands(&mut p, V3(27.0, 6.0, 30.0));
-                p.back.pitch += if both { 0.2 } else { 0.08 };
-                p.neck = V3(8.5, 0.0, 22.5);
-                p.squash = 0.05;
-                p.lift = if both { 6.0 } else { 0.0 };
-            }
-            Figure::Slap => {
-                hands(&mut p, SLAP);
-                p.back = Chain { at: V3(-14.0, 0.0, 28.0), pitch: -0.06, bend: -0.14, length: 30.2, ..p.back };
-                p.neck = V3(11.0, 0.0, 19.0);
-                p.pitch = -0.08;
-                p.squash = if both { -0.08 } else { -0.04 };
-            }
+            Figure::Raise => hands(&mut p, V3(27.0, if both { 6.0 } else { 3.0 }, 24.0)),
+            Figure::Slap => hands(&mut p, if both { SLAP } else { V3(SLAP.0, 0.0, SLAP.2) }),
             Figure::Leap => {
                 p.back = Chain { at: V3(-14.0, 0.0, 30.0), pitch: 0.36, bend: -0.24, length: 29.0, ..p.back };
                 p.neck = V3(11.0, 0.0, 12.5);

@@ -228,6 +228,31 @@ fn bam_chuot_thi_ban_chan_de_len_dau_cham() {
     }
 }
 
+#[test]
+fn bam_chuot_thi_than_dung_yen_chi_dua_tay() {
+    for (left, right, middle) in [(1, 0, 0), (0, 1, 0), (0, 0, 1)] {
+        for x in [100.0, 900.0] {
+            let mut c = cat();
+            rest(&mut c, at(x, 500.0), 2.5);
+            assert_eq!(c.anim.act(), Act::Idle);
+            let (place, before) = ((c.x, c.y), c.anim.pose);
+            c.step(DT, Mouse { left_clicks: left, right_clicks: right, middle_clicks: middle, any_down: true, ..at(x, 500.0) });
+            assert!(c.anim.act().is_paw());
+            for i in 0..90 {
+                let slid = (c.x - place.0).hypot(c.y - place.1);
+                assert!(slid < 0.1, "thân trôi {slid} ở khung {i}");
+                let p = &c.anim.pose;
+                for (now, old) in p.spine.iter().chain([&p.head]).zip(before.spine.iter().chain([&before.head])) {
+                    assert!((*now - *old).len() < 0.7, "thân nhổm ở khung {i}: {old:?} -> {now:?}");
+                }
+                assert!(p.squash.abs() < 0.02 && p.lift.abs() < 0.02, "thân nhún ở khung {i}: {} {}", p.squash, p.lift);
+                c.step(DT, at(x, 500.0));
+            }
+            assert_eq!(c.anim.act(), Act::Idle, "vỗ xong vẫn đứng");
+        }
+    }
+}
+
 /// Gõ đều tay, mỗi phím cách nhau chừng 0,1 giây.
 fn write(c: &mut Follower, seconds: f32) {
     for i in 0..(seconds / DT) as usize {

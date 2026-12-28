@@ -2,7 +2,7 @@
 //!
 //! Mọi điều nó biết về chuột đều là trí nhớ phai dần (`Memory`), không lưu lại đường đi.
 use crate::math::{settle, wrap, V3};
-use crate::pose::{Act, Animator};
+use crate::pose::{Act, Animator, REST};
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 /// Những gì chuột đã làm từ khung hình trước.
@@ -22,8 +22,6 @@ pub struct Mouse {
     pub typed: bool,
 }
 
-/// Từ thân tới chỗ chuột khi đứng yên, tính theo đơn vị khung xương.
-const REST: V3 = V3(40.0, 0.0, 0.0);
 /// Độ dẹt của mặt đất khi nhìn từ trên xuống.
 pub const GROUND: f32 = 0.3335;
 /// Hướng đứng nghỉ, mặt hơi quay về phía người xem.
@@ -229,7 +227,7 @@ impl Follower {
 
     /// Chạy tới chỗ chuột: nhanh dần rồi hãm lại êm, không vọt quá.
     fn go(&mut self, dt: f32, m: &Mouse) {
-        // Vỗ thì đưa chân tới ngay, vỗ xong rút về từ từ để không phải bước lùi.
+        // Buông con mồi ra thì rút về từ từ để không phải bước lùi.
         self.touch = self.anim.touch().unwrap_or(self.touch.mix(REST, 1.0 - (-4.0 * dt).exp()));
         let pace = match self.anim.act() {
             Act::Drag => 240.0,
