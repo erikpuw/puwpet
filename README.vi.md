@@ -41,7 +41,7 @@ Bộ cài chưa có chữ ký số nên Windows có thể hỏi lại. Nếu th�
 
 <p align="center"><img src="assets/readme/pets.png" width="720" alt="Sáu thú cưng lúc đứng, chạy, ngồi, ngủ, vồ mồi, lăn và chóng mặt"></p>
 
-Con nào cũng được vẽ 3D, chuột đi hướng nào thì quay người theo hướng đó. Bạn chọn mèo Xiêm, mèo đen, mèo cam, mèo bò sữa, chó Corgi hoặc chó Husky. Hai chú chó còn biết lè lưỡi.
+Con nào cũng được vẽ 3D, chuột đi hướng nào thì quay người theo hướng đó. Bạn chọn mèo Xiêm, mèo đen, mèo cam, mèo bò sữa, chó Corgi hoặc chó Husky. Hai chú chó thè lưỡi khi ngồi, con nào kêu cũng há miệng.
 
 ## Thú cưng làm gì
 

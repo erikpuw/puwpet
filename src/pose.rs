@@ -173,6 +173,11 @@ const HOLD: V3 = V3(37.0, 4.6, 7.5);
 /// Tâm bàn phím nằm trước thân bao xa, và một lần nhấc tay gõ kéo dài bao lâu.
 pub const DESK: f32 = 25.0;
 const KEYSTROKE: f32 = 0.16;
+/// Ngồi bao lâu thì kêu, và tiếng kêu kéo dài bao lâu.
+const CALL_AFTER: f32 = 4.0;
+const CALL: f32 = 1.8;
+/// Nhịp chó thở khi thè lưỡi, tính bằng radian mỗi giây.
+const PANT: f32 = 13.0;
 /// Các phím mà một tay lần lượt với tới: lên hàng trên (+) hay xuống hàng dưới (-), và ra ngoài (+) hay vào giữa (-).
 const KEYS: [(f32, f32); 7] = [(5.0, 1.0), (-3.0, 6.0), (1.5, -2.5), (6.0, 7.5), (-3.5, 0.0), (3.0, 4.0), (-0.5, 8.5)];
 
@@ -360,6 +365,9 @@ pub struct Animator {
     pub held: bool,
     /// Bàn phím nhỏ đã hiện ra bao nhiêu, 0..1.
     pub desk: f32,
+    /// Lưỡi chó đã thè ra bao nhiêu, và miệng đã há bao nhiêu, 0..1.
+    pub tongue: f32,
+    pub gape: f32,
     /// Mỗi tay đã nhấc lên gõ bao lâu, và tay nào gõ tiếp.
     strokes: [f32; 2],
     next_hand: usize,
@@ -404,6 +412,8 @@ impl Animator {
             beat: 0.0,
             held: false,
             desk: 0.0,
+            tongue: 0.0,
+            gape: 0.0,
             strokes: [KEYSTROKE; 2],
             next_hand: 0,
             struck: 0,
@@ -459,6 +469,13 @@ impl Animator {
         self.time += dt;
         let desk = if self.act == Act::Type { 1.0 } else { 0.0 };
         self.desk += (desk - self.desk) * (1.0 - (-14.0 * dt).exp());
+        // Chó chỉ thè lưỡi thở khi ngồi, sắp sủa thì rụt vào; kêu thì con nào cũng há miệng.
+        let barks = self.act == Act::Sit && (CALL_AFTER - 0.25..CALL_AFTER + 0.7 * CALL).contains(&self.t);
+        let pants = self.dog && !barks && matches!(self.act, Act::Sit | Act::Wait | Act::Type);
+        self.tongue += (if pants { 1.0 } else { 0.0 } - self.tongue) * (1.0 - (-14.0 * dt).exp());
+        let call = self.voice().map_or(0.0, |said| smooth(0.0, 0.08, said) * smooth(0.6, 0.35, said));
+        let breath = 0.42 + 0.13 * (self.time * PANT).sin();
+        self.gape += (call.max(breath * self.tongue) - self.gape) * (1.0 - (-20.0 * dt).exp());
         for stroke in &mut self.strokes {
             *stroke = (*stroke + dt).min(KEYSTROKE);
         }
@@ -502,7 +519,7 @@ impl Animator {
 
     /// Ngồi một lúc thì kêu một tiếng; trả về tiếng kêu đã đi được bao nhiêu, 0..1.
     pub fn voice(&self) -> Option<f32> {
-        let said = (self.t - 4.0) / 1.8;
+        let said = (self.t - CALL_AFTER) / CALL;
         (self.act == Act::Sit && (0.0..1.0).contains(&said)).then_some(said)
     }
 
@@ -581,6 +598,11 @@ impl Animator {
         }
         self.breathe(&mut p);
         self.look(&mut p);
+        if !self.dog {
+            // Mèo ngẩng đầu khi kêu, cằm rời khỏi cổ.
+            p.pitch += 0.16 * self.gape;
+            p.neck = p.neck + V3(1.0, 0.0, 1.6) * self.gape;
+        }
         if matches!(self.act, Act::Idle | Act::Walk | Act::Run) {
             self.sway(&mut p);
         }
@@ -941,6 +963,31 @@ mod tests {
         for hand in 0..2 {
             assert!(high[hand][0] - low[hand][0] > 7.0, "phải với lên xuống các hàng phím");
             assert!(high[hand][1] - low[hand][1] > 5.0, "phải với qua lại");
+        }
+    }
+
+    #[test]
+    fn cho_chi_the_luoi_khi_ngoi_keu_thi_ha_mieng() {
+        for dog in [false, true] {
+            let mut cat = Animator::new(-2.52);
+            cat.dog = dog;
+            for (act, sitting) in [(Act::Idle, false), (Act::Sit, true), (Act::Run, false), (Act::Type, true), (Act::Walk, false), (Act::Drag, false)] {
+                cat.play(act, true);
+                for _ in 0..60 {
+                    cat.step(1.0 / 60.0);
+                }
+                assert_eq!(cat.tongue > 0.9, dog && sitting, "{act:?}");
+                assert_eq!(cat.gape > 0.03, dog && sitting, "{act:?}");
+            }
+            cat.play(Act::Sit, true);
+            let mut widest = 0.0f32;
+            while cat.t < 6.0 {
+                cat.step(1.0 / 60.0);
+                widest = widest.max(cat.gape);
+                assert!(cat.gape < 0.6 || cat.tongue < 0.03, "đang sủa thì không thè lưỡi");
+            }
+            assert!(widest > 0.9, "kêu thì phải há miệng");
+            assert!(dog || cat.gape < 0.03, "kêu xong phải ngậm lại");
         }
     }
 

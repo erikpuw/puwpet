@@ -2,7 +2,7 @@
 #define CONES 37
 cbuffer Cat : register(b0) {
     float4 A[CONES], B[CONES], T[CONES], Q[6];
-    // H.w: bóng không lan ra sau quá mức này; F.w, L.w: mắt cao và cách giữa mặt bao nhiêu; U.w: mõm hòa vào má; E1.w: lưỡi dài bao nhiêu; S.w: mắt to bao nhiêu; D.w: có chùm lông xù ở má và ngực hay không.
+    // H.w: bóng không lan ra sau quá mức này; F.w, L.w: mắt cao và cách giữa mặt bao nhiêu; U.w: mõm hòa vào má; E1.w: lưỡi dài bao nhiêu; E2.w: miệng há bao nhiêu; S.w: mắt to bao nhiêu; D.w: có chùm lông xù ở má và ngực hay không.
     float4 H, F, L, U, E1, E2, D, S;
     float4 clip_box; // khung quanh mèo
     float4 view;     // rộng, cao, điểm ảnh mỗi đơn vị, tô phẳng
@@ -66,6 +66,40 @@ float chest_fur(float3 p) {
     float d = tuft(v, float3(r - 5.5, 4.2, 4), float3(r - 1.2, 7, -7.5), 6.4, 1.8);
     return min(d, tuft(v, float3(r - 6.5, 0, 0), float3(r - 2.2, 0, -13), 6.8, 2.4));
 }
+// Vị trí so với giữa miệng, chỗ đầu mõm: ra trước, sang bên, lên trên.
+float3 at_mouth(float3 p) {
+    float3 q = p - H.xyz;
+    return float3(dot(q, F.xyz) - dot(A[6].xyz - H.xyz, F.xyz) - A[6].w, dot(q, L.xyz), dot(q, U.xyz) - snout.w * 20);
+}
+// Môi dưới hạ xuống tới đâu.
+float low_lip() { return .3 - (Base.w > 3.5 ? 5.8 : 4.8) * E2.w; }
+// Hàm dưới thuôn về cằm, xoay quanh khớp ở phía sau: há càng to thì cằm càng hạ và lùi vào.
+float jaw(float3 m) {
+    // Mõm mèo ngắn nên cằm nhỏ và gọn, dày lên là thành nọng.
+    bool dog = Base.w > 3.5;
+    float3 hinge = dog ? float3(-17, 0, -4) : float3(-12, 0, -1), ba = float3(dog ? -4.4 - 2.4 * E2.w : -3 - 1.8 * E2.w, 0, low_lip() - (dog ? 1.9 : 1)) - hinge;
+    m.y = max(abs(m.y) - 1.7, 0);
+    float h = saturate(dot(m - hinge, ba) / dot(ba, ba));
+    return length(m - hinge - ba * h) - (dog ? lerp(5.5, 2.5, h) : lerp(3, 1.5, h));
+}
+// Khoang miệng khoét vào mõm, mép trên sát viền môi.
+float hollow(float3 m) {
+    // Khóe miệng cong lên theo nụ cười.
+    m.z -= .045 * m.y * m.y;
+    float3 size = float3(5.5, Base.w > 3.5 ? 4.4 + .6 * E2.w : 2.4 + 1.2 * E2.w, .15 - low_lip() * .5);
+    return (length((m - float3(-.5, 0, .3 - size.z)) / size) - 1) * min(size.y, size.z);
+}
+// Lưỡi chó: dải dẹt nằm trên hàm dưới, vắt qua môi rồi rủ xuống. Trả về khoảng cách và vị trí dọc lưỡi.
+float2 tongue(float3 m) {
+    float lip = low_lip();
+    float2 a = float2(-6, lip + 1.5), b = float2(.3 - 2 * E2.w, lip + .55), c = float2(-.1 - 2 * E2.w, lip - .72 * E1.w);
+    float2 q = m.xz, ab = b - a, bc = c - b;
+    float s = saturate(dot(q - a, ab) / dot(ab, ab)), t = saturate(dot(q - b, bc) / dot(bc, bc));
+    // Chót lưỡi tròn, giữa lưỡi hơi lõm.
+    float wide = 2.5 * sqrt(max(1 - t * t * t, .01)), side = max(abs(m.y) - wide, 0), dip = .3 * ss(1.4, 0, abs(m.y));
+    float over = length(float2(length(q - a - ab * s), side)), down = length(float2(length(q - b - bc * t), side));
+    return float2(smin(over, down, 2.2) - .85 + dip * .5, over < down ? s * .4 : .4 + .6 * t);
+}
 float core(float3 p) {
     float d = cone(p, 0).x;
     [unroll] for (int i = 1; i < 4; i++) d = smin(d, cone(p, i).x, 5);
@@ -80,7 +114,14 @@ float core(float3 p) {
         h = h > 24 ? h - 11 : smin(h, cheek_fur(p), 2);
         d = d > 17 ? d - 5 : smin(d, chest_fur(p), 1.6);
     }
-    return smin(d, h, D.w > 0 ? 3 : 6);
+    d = smin(d, h, D.w > 0 ? 3 : 6);
+    if (E2.w > 0) {
+        // Hàm và lưỡi ghép sau cùng: hòa chung với cổ thì phồng thành nọng, hòa với lông thì lưỡi lem viền.
+        float3 m = at_mouth(p);
+        d = smax(smin(d, jaw(m), D.w > 0 ? 4 : 1.6), -hollow(m), .8);
+        if (E1.w > 0) d = min(d, tongue(m).x);
+    }
+    return d;
 }
 // Độ hòa luôn cố định ở từng khớp: đổi theo vị trí là da nứt thành vệt.
 float map(float3 p) {
@@ -159,6 +200,7 @@ float3 paint(float3 p, float3 n) {
     float f = dot(q, F.xyz), l = dot(q, L.xyz), u = dot(q, U.xyz), sk = skull(p);
     float face_skin = min(sk, cone(p, 6).x);
     if (D.w > 0) face_skin = min(face_skin, cheek_fur(p));
+    if (E2.w > 0) face_skin = min(face_skin, jaw(at_mouth(p)));
     float hd = ss(2.5, -1, face_skin - min(cone(p, 4).x, cone(p, 3).x) - 1) * (1 - own);
     float up = dot(n, D.xyz), side = dot(n, S.xyz), dark = 0;
     float3 col = lerp(Base.rgb, Back.rgb, .55 * ss(.1, .95, up) * (1 - hd));
@@ -209,19 +251,32 @@ float3 paint(float3 p, float3 n) {
 
     if (hd > .4 && f > .1) {
         float px = aa / 20 * 1.4;
-        float my = u - snout.w;
+        // Miệng há thì mép miệng thay cho nét môi vẽ trên da.
+        float my = u - snout.w, shut = ss(.3, .05, E2.w);
         // Rãnh từ mũi xuống miệng.
         float mouth = (1 - ss(.008, .008 + px * 1.6, abs(l))) * ss(snout.x - snout.z + .007, snout.x - snout.z - .003, u) * ss(snout.w - .01, snout.w + .01, u);
         if (Base.w > 3.5) {
-            mouth = max(mouth, (1 - ss(.012, .012 + px * 1.6, abs(u - lip(l)))) * ss(.31, .29, abs(l)));
+            mouth = max(mouth, (1 - ss(.012, .012 + px * 1.6, abs(u - lip(l)))) * ss(.31, .29, abs(l)) * shut);
         } else {
             // Miệng mèo hai vòng cung; mũi chó là hạt riêng nên chỉ mèo mới tô mũi ở đây.
             float arc = abs(length(float2(abs(l) - .082, my - .02)) - .082);
-            mouth = max(mouth, (1 - ss(.01, .01 + px * 1.6, arc)) * ss(.03, 0, my));
+            mouth = max(mouth, (1 - ss(.01, .01 + px * 1.6, arc)) * ss(.03, 0, my) * shut);
             float2 nn = float2(l, u - snout.x) / snout.yz;
             col = lerp(col, Nose.rgb * lerp(.45, 1, ss(-.6, .9, nn.y)), ss(1 + px * 1.2 / snout.y, 1, length(float2(nn.x * (1 + .38 * max(0, -nn.y)), nn.y))));
         }
         col = lerp(col, Line.rgb, mouth * .9);
+        if (E2.w > 0) {
+            // Trong miệng đỏ sẫm, dưới đáy là lưỡi hồng.
+            float3 v = at_mouth(p);
+            float low = v.z / low_lip();
+            float3 inside = lerp(rgb(120, 34, 46), rgb(244, 128, 142), E1.w > 0 ? 0 : ss(.45, .62, low - .02 * v.y * v.y));
+            col = lerp(col, inside, ss(.55, .2, hollow(v)));
+            if (E1.w > 0) {
+                float2 lick = tongue(v);
+                float3 pink = lerp(rgb(236, 112, 128), rgb(252, 134, 148), ss(.1, .6, lick.y));
+                col = lerp(col, pink * lerp(.8, 1, ss(.1, .7, abs(v.y))), ss(.4, .15, lick.x));
+            }
+        }
     }
     return col;
 }
@@ -345,21 +400,11 @@ float4 eyes(float4 pixel, float3 ro, float3 dir, float depth) {
     return pixel;
 }
 
-// Mũi và lưỡi chó cũng là hạt riêng nhô khỏi mõm.
+// Mũi chó cũng là hạt riêng nhô khỏi mõm.
 float4 snout_beads(float4 pixel, float3 ro, float3 dir, float depth) {
     float3 q = ro - H.xyz, at;
     // Đầu mõm nhô ra tới đâu.
     float t, tip = dot(A[6].xyz - H.xyz, F.xyz) + A[6].w * .8;
-    if (E1.w > 0) {
-        float3 down = normalize(F.xyz * .2 - U.xyz), o = normalize(F.xyz + U.xyz * .2);
-        if (bead(q - F.xyz * (tip + .6) - U.xyz * (snout.w * 20 - 1.2), dir, o, L.xyz, down, float3(1.4, 2.9, E1.w), at, t)) {
-            // Chỉ thò ra phía dưới viền miệng.
-            float3 p = q + dir * t;
-            float soft = 1.5 / (20 * view.z), under = ss(soft, -soft, dot(p, U.xyz) / 20 - lip(dot(p, L.xyz) / 20));
-            float3 col = lerp(rgb(255, 156, 166), rgb(232, 112, 128), max(ss(.7, 1, length(at.yz)), .4 * ss(.16, .04, abs(at.y)) * ss(.75, .3, at.z)));
-            pixel = lerp(pixel, float4(pow(col, 1 / 2.2), 1), ss(2, 1.2, t - depth) * under);
-        }
-    }
     if (bead(q - F.xyz * tip - U.xyz * (snout.x * 20), dir, F.xyz, L.xyz, U.xyz, float3(2, snout.yz * 20), at, t)) {
         // Mũi ướt: một đốm sáng phía trên.
         float3 col = lerp(Nose.rgb * lerp(.5, 1.3, ss(-.6, .9, at.z)), 1, .75 * ss(.34, .16, length(at.yz * float2(1, 1.5) - float2(.12, .75))));

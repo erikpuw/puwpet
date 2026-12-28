@@ -41,7 +41,7 @@ The installer is not digitally signed, so Windows may ask before opening it. If 
 
 <p align="center"><img src="assets/readme/pets.png" width="720" alt="The six pets, each standing, running, sitting, sleeping, pouncing, rolling and dizzy"></p>
 
-We drew every pet in 3D, so it turns to face wherever your mouse goes. Pick a Siamese, black, orange tabby or tuxedo cat, a Corgi or a Husky. The dogs stick their tongues out.
+We drew every pet in 3D, so it turns to face wherever your mouse goes. Pick a Siamese, black, orange tabby or tuxedo cat, a Corgi or a Husky. The dogs stick their tongues out when they sit, and every pet opens its mouth to meow or bark.
 
 ## What it does
 

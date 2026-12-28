@@ -218,12 +218,8 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat
         }
     }
     let mode = cat.eyes();
-    // Ngủ thì thụt lưỡi, chạy thì lưỡi phập phồng theo nhịp thở.
-    let tongue = match cat.act() {
-        _ if mode == Eyes::Closed => 0.0,
-        Act::Walk | Act::Run | Act::Drag => shape.tongue * (1.12 + 0.14 * (cat.time * 16.0).sin()),
-        _ => shape.tongue,
-    };
+    // Còn hé rất ít thì coi như ngậm, khỏi tính khoang miệng.
+    let ajar = |v: f32| if v > 0.03 { v } else { 0.0 };
     Constants {
         a,
         b,
@@ -233,8 +229,8 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat
         front: with(turn(p, front), shape.eye[1]),
         left: with(turn(p, left), shape.eye[0]),
         up: with(turn(p, up), shape.melt),
-        ear1: with(place(p, tips[0]), tongue),
-        ear2: with(place(p, tips[1]), 0.0),
+        ear1: with(place(p, tips[0]), shape.tongue * ajar(cat.tongue)),
+        ear2: with(place(p, tips[1]), ajar(cat.gape)),
         dorsal: with(turn(p, V3(0.0, 0.0, 1.0)), if shape.furry { 1.0 } else { 0.0 }),
         side: with(turn(p, V3(0.0, 1.0, 0.0)), shape.eye[2]),
         clip,
