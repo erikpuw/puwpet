@@ -273,7 +273,7 @@ float3 paint(float3 p, float3 n) {
             // Mõm sáng.
             dark = ss(1.12, .86, length(float2(l / .48, (u + .46) / .28))) * ss(.3, .6, f) * mound;
         } else if (kind == 3) {
-            float white = blob(float2(l, (u + .46) * 1.5), .44) * mound, blaze = ss(.1 + max(0, -u) * .3, .02, abs(l)) * ss(.55, .3, u);
+            float white = blob(float2(l, u + .46) * 1.5, .44) * mound, blaze = ss(.1 + max(0, -u) * .3, .02, abs(l)) * ss(.55, .3, u);
             m = max(m, max(white, blaze * hd) * ss(.2, .45, f));
             m = max(m, max(ss(.3, .55, dot(n, cross(S.xyz, D.xyz)) - side * side * .9) * ss(.4, .7, s), ss(-.45, -.75, up) * ss(.95, .8, s)) * torso);
         } else {
@@ -304,7 +304,7 @@ float3 paint(float3 p, float3 n) {
             // Mõm sáng hơn quanh miệng để thấy nó phồng ra.
             col *= 1 + .22 * ss(1, .2, length(float2(l / .46, (u + .4) / .32)));
             // Miệng mèo hai vòng cung; mũi chó là hạt riêng nên chỉ mèo mới tô mũi ở đây.
-            float arc = abs(length(float2(abs(l) - .092, my - .02)) - .092);
+            float arc = abs(length(float2(abs(l) - .078, my - .018)) - .078);
             mouth = max(mouth, (1 - ss(.01, .01 + px * 1.6, arc)) * ss(.03, 0, my) * shut);
             float2 nn = float2(l, u - snout.x) / snout.yz;
             col = lerp(col, Nose.rgb * lerp(.45, 1, ss(-.6, .9, nn.y)), ss(1 + px * 1.2 / snout.y, 1, length(float2(nn.x * (1 + .38 * max(0, -nn.y)), nn.y))));
