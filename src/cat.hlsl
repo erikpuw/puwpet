@@ -117,12 +117,16 @@ float2 tongue(float3 m) {
     float over = length(float2(length(q - a - ab * s), side)), down = length(float2(length(q - b - bc * t), side));
     return float2(smin(over, down, 2.2) - .85 + dip * .5, over < down ? s * .4 : .4 + .6 * t);
 }
-// Mõm chó là một khối bè; mõm mèo là một ụ tròn đầy có rãnh rất nông ở giữa, thêm cằm nhỏ và sống mũi.
+// Mõm chó thuôn dần từ giữa hai mắt ra chót mũi, dưới có cằm; mõm mèo là một ụ tròn đầy có rãnh rất nông ở giữa, thêm cằm nhỏ và sống mũi.
 // Sống mũi bắt đầu dưới trán, ngang mắt: bắc từ trán xuống thì nhìn ngang mặt phẳng lì.
 // Rãnh sâu thì miệng vẽ ở đó trông như lún vào.
 float muzzle(float3 v) {
     float y = abs(v.y) - Pad.y;
-    if (Base.w > 3.5) return length(float3(v.x - Pad.x, max(y, 0), v.z - Pad.z)) - Pad.w;
+    if (Base.w > 3.5) {
+        float3 q = float3(v.x, max(y, 0), v.z), a = float3(10, 0, -6.8), ba = float3(Pad.x, 0, Pad.z) - a;
+        float h = saturate(dot(q - a, ba) / dot(ba, ba));
+        return smin(length(q - a - ba * h) - lerp(8.4, Pad.w, h), length(q - float3(Pad.x - .8, 0, Pad.z - 3.6)) - 3.8, 2);
+    }
     float d = length(float3(v.x - Pad.x, y * (y < 0 ? .3 : 1), v.z - Pad.z)) - Pad.w;
     d = smin(d, length(v - Pad.xyz * float3(1, 0, 1) - float3(-.2, 0, -2.2)) - 3.5, 2.4);
     return smin(d, tuft(v, float3(14.2, 0, .4), float3(Pad.x + 4, 0, Pad.z + 3.4), 3.4, 1.9), 2.6);

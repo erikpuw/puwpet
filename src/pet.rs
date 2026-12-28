@@ -88,9 +88,9 @@ const HUSKY: Shape = Shape {
     drop: 0.0,
     long: 2.0,
     skull: V3(18.6, 21.4, 18.4),
-    muzzle: (V3(16.8, 4.0, -7.8), 7.6),
+    muzzle: (V3(20.6, 2.7, -7.2), 5.2),
     furry: true,
-    melt: 6.0,
+    melt: 5.5,
     eye: [9.3, 2.0, 4.6],
     ear: [(V3(-3.0, 9.8, 3.5), 10.6), (V3(-3.0, 16.2, 26.6), 1.8)],
     tail_length: 0.86,
@@ -98,7 +98,7 @@ const HUSKY: Shape = Shape {
     tail: [6.0, 9.6, 4.0],
     nose: [-0.2, 0.165, 0.115, -0.42],
     tongue: 5.6,
-    whisker: [V3(18.8, 10.4, -9.0), V3(16.5, 19.0, -10.5)],
+    whisker: [V3(18.8, 8.2, -8.6), V3(16.5, 17.5, -10.0)],
 };
 /// Corgi là bộ khung Husky với chân ngắn, đuôi cụt.
 const CORGI: Shape = Shape {
