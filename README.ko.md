@@ -62,7 +62,7 @@
 
 시계 옆의 고양이 아이콘을 누르세요. 고르는 즉시 펫이 바뀝니다.
 
-<p align="center"><img src="assets/readme/settings-en.png" width="420" alt="puwpet 설정 창"></p>
+<p align="center"><img src="assets/readme/settings-ko.png" width="420" alt="puwpet 설정 창"></p>
 
 크기는 세 가지입니다. 베트남어, 영어, 중국어 간체, 한국어, 일본어, 태국어로 쓸 수 있습니다.
 

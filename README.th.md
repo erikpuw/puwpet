@@ -62,7 +62,7 @@
 
 กดไอคอนแมวข้างนาฬิกา เลือกแล้วสัตว์เลี้ยงจะเปลี่ยนทันที
 
-<p align="center"><img src="assets/readme/settings-en.png" width="420" alt="หน้าต่างการตั้งค่าของ puwpet"></p>
+<p align="center"><img src="assets/readme/settings-th.png" width="420" alt="หน้าต่างการตั้งค่าของ puwpet"></p>
 
 มีให้เลือกสามขนาด ใช้ได้ทั้งภาษาเวียดนาม อังกฤษ จีนตัวย่อ เกาหลี ญี่ปุ่น และไทย
 

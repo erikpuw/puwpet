@@ -62,7 +62,7 @@
 
 点击时钟旁的猫咪图标。选好后，宠物马上就变。
 
-<p align="center"><img src="assets/readme/settings-en.png" width="420" alt="puwpet 设置窗口"></p>
+<p align="center"><img src="assets/readme/settings-zh.png" width="420" alt="puwpet 设置窗口"></p>
 
 宠物有三种大小。界面支持越南语、英语、简体中文、韩语、日语和泰语。
 

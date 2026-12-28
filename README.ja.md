@@ -62,7 +62,7 @@
 
 時計のそばにある猫のアイコンを押します。選ぶとすぐペットが変わります。
 
-<p align="center"><img src="assets/readme/settings-en.png" width="420" alt="puwpet の設定画面"></p>
+<p align="center"><img src="assets/readme/settings-ja.png" width="420" alt="puwpet の設定画面"></p>
 
 大きさは 3 種類。ベトナム語、英語、簡体字中国語、韓国語、日本語、タイ語で使えます。
 
