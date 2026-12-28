@@ -229,7 +229,7 @@ fn bam_chuot_thi_ban_chan_de_len_dau_cham() {
 }
 
 #[test]
-fn bam_chuot_thi_than_dung_yen_chi_dua_tay() {
+fn bam_chuot_thi_khong_nhom_len_khong_troi_cho() {
     for (left, right, middle) in [(1, 0, 0), (0, 1, 0), (0, 0, 1)] {
         for x in [100.0, 900.0] {
             let mut c = cat();
@@ -242,10 +242,8 @@ fn bam_chuot_thi_than_dung_yen_chi_dua_tay() {
                 let slid = (c.x - place.0).hypot(c.y - place.1);
                 assert!(slid < 0.1, "thân trôi {slid} ở khung {i}");
                 let p = &c.anim.pose;
-                for (now, old) in p.spine.iter().chain([&p.head]).zip(before.spine.iter().chain([&before.head])) {
-                    assert!((*now - *old).len() < 0.7, "thân nhổm ở khung {i}: {old:?} -> {now:?}");
-                }
-                assert!(p.squash.abs() < 0.02 && p.lift.abs() < 0.02, "thân nhún ở khung {i}: {} {}", p.squash, p.lift);
+                assert!(p.head.2 < before.head.2 + 0.7 && p.lift.abs() < 0.02, "thân nhổm ở khung {i}: {:?} {}", p.head, p.lift);
+                assert!((p.paws[2] - before.paws[2]).len() < 0.1, "chân sau phải đứng yên");
                 c.step(DT, at(x, 500.0));
             }
             assert_eq!(c.anim.act(), Act::Idle, "vỗ xong vẫn đứng");

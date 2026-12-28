@@ -49,7 +49,7 @@ enum Figure {
     Bow,
     /// Rướn người tới trước, duỗi hai chân sau.
     Reach,
-    /// Giơ tay lên trước khi vỗ, thân vẫn đứng yên.
+    /// Giơ tay lên trước khi vỗ, thân không nhổm theo.
     Raise,
     Slap,
     Leap,
@@ -736,7 +736,6 @@ impl Animator {
         let most = match self.act {
             Act::Sit | Act::Wait => 0.52,
             Act::Idle | Act::Walk => 0.26,
-            act if act.is_paw() => 0.26,
             // Vừa nhìn người xem vừa ngó bàn phím.
             Act::Type => 0.3,
             _ => return,
@@ -846,7 +845,13 @@ impl Animator {
                 p.pitch = 0.2;
             }
             Figure::Raise => hands(&mut p, V3(27.0, if both { 6.0 } else { 3.0 }, 24.0)),
-            Figure::Slap => hands(&mut p, if both { SLAP } else { V3(SLAP.0, 0.0, SLAP.2) }),
+            Figure::Slap => {
+                hands(&mut p, if both { SLAP } else { V3(SLAP.0, 0.0, SLAP.2) });
+                p.back = Chain { at: V3(-14.0, 0.0, 28.0), pitch: -0.06, bend: -0.14, length: 30.2, ..p.back };
+                p.neck = V3(11.0, 0.0, 19.0);
+                p.pitch = -0.08;
+                p.squash = if both { -0.08 } else { -0.04 };
+            }
             Figure::Leap => {
                 p.back = Chain { at: V3(-14.0, 0.0, 30.0), pitch: 0.36, bend: -0.24, length: 29.0, ..p.back };
                 p.neck = V3(11.0, 0.0, 12.5);
