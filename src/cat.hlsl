@@ -1,6 +1,7 @@
 // Mèo Xiêm liền khối: đo khoảng cách tới khung xương rồi tô màu.
 #define CONES 33
-cbuffer Cat : register(b0) {
+// tbuffer chứ không phải cbuffer: số nằm trong cbuffer thì card dịch riêng một bản mã vẽ cho từng dáng, tốn cả GB bộ nhớ.
+tbuffer Cat : register(t0) {
     float4 A[CONES], B[CONES], T[CONES], Q[6];
     // H.w: bóng không lan ra sau quá mức này; F.w: miệng há bao nhiêu; L.w: lưỡi dài bao nhiêu; U.w: mõm hòa vào má; D.w: có chùm lông xù ở má và ngực hay không.
     float4 H, F, L, U, D, S;

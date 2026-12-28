@@ -6,6 +6,8 @@ use crate::render::Renderer;
 use crate::rig::feet_below_center;
 use crate::settings::Settings;
 use crate::voice::Voice;
+use std::sync::mpsc::{channel, Receiver, TryRecvError};
+use std::time::Duration;
 use windows::core::{Interface, Result};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Direct3D11::*;
@@ -19,6 +21,8 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 const ROOM: (f32, f32) = (190.0, 178.0);
 /// Chờ khung trước lên màn hình lâu nhất chừng này mili giây, quá thì để lượt sau vẽ.
 const PATIENCE: u32 = 8;
+/// Chờ bộ vẽ gọn lâu nhất chừng này, quá thì cho con thú hiện trước bằng bộ vẽ nhanh.
+const HEAD_START: Duration = Duration::from_millis(400);
 
 pub struct Stage {
     window: HWND,
@@ -28,6 +32,8 @@ pub struct Stage {
     /// Giữ để hình còn gắn với cửa sổ.
     _target: IDCompositionTarget,
     screen: Screen,
+    /// Bộ vẽ gọn đang chuẩn bị; có rồi thì thay cho bộ vẽ nhanh để trả lại bộ nhớ.
+    lean: Option<Receiver<Renderer>>,
 }
 
 /// Hai tờ hình thay phiên nhau, đổi cỡ con thú thì làm mới.
@@ -47,13 +53,19 @@ impl Stage {
     /// `window` phải là cửa sổ không có mặt vẽ riêng (`WS_EX_NOREDIRECTIONBITMAP`).
     pub fn new(window: HWND, scale: f32) -> Result<Self> {
         unsafe {
-            let renderer = Renderer::new()?;
-            let composition: IDCompositionDevice = DCompositionCreateDevice(&renderer.device.cast::<IDXGIDevice>()?)?;
+            let (give, take) = channel();
+            std::thread::spawn(move || Renderer::lean().map(|lean| give.send(lean)));
+            let (renderer, lean) = match take.recv_timeout(HEAD_START) {
+                Ok(lean) => (lean, None),
+                Err(_) => (Renderer::new()?, Some(take)),
+            };
+            // Không gắn với card nào thì đổi bộ vẽ mới bỏ hẳn được bộ cũ.
+            let composition: IDCompositionDevice = DCompositionCreateDevice(None)?;
             let target = composition.CreateTargetForHwnd(window, true)?;
             let visual = composition.CreateVisual()?;
             let screen = Screen::new(&renderer, scale)?;
             target.SetRoot(&visual)?;
-            let stage = Stage { window, renderer, composition, visual, _target: target, screen };
+            let stage = Stage { window, renderer, composition, visual, _target: target, screen, lean };
             stage.hang()?;
             Ok(stage)
         }
@@ -76,15 +88,37 @@ impl Stage {
 
     /// Dời con thú tới chỗ mới rồi vẽ dáng mới, `dot` là dấu chấm dưới bàn chân. Trả về `false` nếu card bận, chưa vẽ được.
     pub fn show(&mut self, cat: &Follower, chosen: Settings, dot: Option<[f32; 4]>) -> Result<bool> {
-        let screen = &mut self.screen;
         unsafe {
-            let at = screen.place(cat);
+            let at = self.screen.place(cat);
             // Lỗi thoáng qua khi màn hình khóa; khung sau sẽ dời lại.
             let _ = SetWindowPos(self.window, None, at.x, at.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-            if WaitForSingleObject(screen.ready, PATIENCE) != WAIT_OBJECT_0 {
+            match self.lean.as_ref().map(Receiver::try_recv) {
+                Some(Ok(lean)) => {
+                    self.lean = None;
+                    self.screen = Screen::new(&lean, self.screen.scale)?;
+                    let quick = std::mem::replace(&mut self.renderer, lean);
+                    // Vẽ xong mới gắn vào cửa sổ, con thú không chớp tắt.
+                    self.draw(cat, chosen, dot)?;
+                    self.hang()?;
+                    // Bỏ bộ cũ phải chờ card dịch nốt, có khi mấy giây, nên không làm ở đây.
+                    std::thread::spawn(move || drop(quick));
+                    return Ok(true);
+                }
+                Some(Err(TryRecvError::Disconnected)) => self.lean = None,
+                _ => {}
+            }
+            if WaitForSingleObject(self.screen.ready, PATIENCE) != WAIT_OBJECT_0 {
                 return Ok(false);
             }
-            self.renderer.dot = dot.unwrap_or_default();
+        }
+        self.draw(cat, chosen, dot)?;
+        Ok(true)
+    }
+
+    fn draw(&mut self, cat: &Follower, chosen: Settings, dot: Option<[f32; 4]>) -> Result<()> {
+        let screen = &mut self.screen;
+        self.renderer.dot = dot.unwrap_or_default();
+        unsafe {
             self.renderer.paint(&screen.view, &cat.anim, chosen.pet, (screen.width, screen.height), screen.scale, chosen.flat);
             if let Some(said) = cat.anim.voice() {
                 if screen.voice.is_none() {
@@ -93,9 +127,8 @@ impl Stage {
                 let voice = screen.voice.as_ref().unwrap();
                 voice.draw((screen.width, screen.height), screen.scale, &cat.anim, chosen, said)?;
             }
-            screen.swap.Present(0, DXGI_PRESENT(0)).ok()?;
+            screen.swap.Present(0, DXGI_PRESENT(0)).ok()
         }
-        Ok(true)
     }
 
     /// Dấu chấm ở đúng chỗ chuột, cùng cỡ với con trỏ thật. Con thú chưa chạy tới, chấm lọt ngoài khung thì không có.

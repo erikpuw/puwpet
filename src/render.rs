@@ -2,6 +2,7 @@
 use crate::pet::Pet;
 use crate::pose::Animator;
 use crate::rig::{self, Constants};
+use std::sync::atomic::{AtomicBool, Ordering};
 use windows::core::Result;
 use windows::Win32::Foundation::HMODULE;
 use windows::Win32::Graphics::Direct3D::*;
@@ -10,6 +11,9 @@ use windows::Win32::Graphics::Dxgi::Common::*;
 
 /// `ps` trong cat.hlsl chia mỗi điểm ảnh thành 2x2 ô cho mép và mắt không bị răng cưa.
 pub(crate) const SUPER: u32 = 2;
+
+/// Bộ vẽ gọn đã dịch xong mã vẽ, từ đó dựng thêm bộ nữa là có ngay.
+static LEAN_READY: AtomicBool = AtomicBool::new(false);
 
 struct Target {
     size: (u32, u32),
@@ -24,13 +28,34 @@ pub struct Renderer {
     vs: ID3D11VertexShader,
     ps: ID3D11PixelShader,
     constants: ID3D11Buffer,
+    numbers: ID3D11ShaderResourceView,
     target: Option<Target>,
     /// Dấu chấm nằm dưới bàn chân: vị trí, bán kính và viền theo đơn vị khung xương.
     pub dot: [f32; 4],
 }
 
+// Card chỉ cho một luồng dùng mỗi lúc; bộ vẽ dựng ở luồng khác được trao hẳn sang rồi mới dùng.
+unsafe impl Send for Renderer {}
+
 impl Renderer {
     pub fn new() -> Result<Self> {
+        Self::build(LEAN_READY.load(Ordering::Relaxed))
+    }
+
+    /// Bộ vẽ gọn, đã dịch xong mã vẽ. Lần đầu sau khi cài phải chờ vài giây, nên gọi ở luồng riêng.
+    pub fn lean() -> Result<Self> {
+        let mut renderer = Self::build(true)?;
+        // Có vẽ thì card mới dịch.
+        renderer.draw(&Animator::new(0.0), Pet::Siamese, 16, 16, false, &mut [0; 16 * 16 * 4])?;
+        renderer.target = None;
+        LEAN_READY.store(true, Ordering::Relaxed);
+        Ok(renderer)
+    }
+
+    /// Để mặc thì card dịch vội cho kịp vẽ, rồi ngầm dịch lại cho kỹ và giữ luôn bộ nhớ đã dùng.
+    /// `lean` thì dịch một lần cho xong: chờ lâu hơn nhưng sau đó không tốn thêm gì.
+    fn build(lean: bool) -> Result<Self> {
+        let patient = if lean { D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS } else { D3D11_CREATE_DEVICE_FLAG(0) };
         unsafe {
             let (mut device, mut context) = (None, None);
             // Card tích hợp hoặc rời đều được; máy không có card thì dùng bộ vẽ phần mềm.
@@ -40,7 +65,7 @@ impl Renderer {
                     kind,
                     HMODULE::default(),
                     // Chữ kêu vẽ bằng Direct2D lên cùng tờ hình.
-                    D3D11_CREATE_DEVICE_SINGLETHREADED | D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                    D3D11_CREATE_DEVICE_SINGLETHREADED | D3D11_CREATE_DEVICE_BGRA_SUPPORT | patient,
                     Some(&[D3D_FEATURE_LEVEL_11_0]),
                     D3D11_SDK_VERSION,
                     Some(&mut device),
@@ -61,11 +86,24 @@ impl Renderer {
             let desc = D3D11_BUFFER_DESC {
                 ByteWidth: size_of::<Constants>() as u32,
                 Usage: D3D11_USAGE_DEFAULT,
-                BindFlags: D3D11_BIND_CONSTANT_BUFFER.0 as u32,
+                BindFlags: D3D11_BIND_SHADER_RESOURCE.0 as u32,
                 ..Default::default()
             };
             device.CreateBuffer(&desc, None, Some(&mut constants))?;
-            Ok(Renderer { device, context, vs: vs.unwrap(), ps: ps.unwrap(), constants: constants.unwrap(), target: None, dot: [0.0; 4] })
+            let constants = constants.unwrap();
+            let desc = D3D11_SHADER_RESOURCE_VIEW_DESC {
+                Format: DXGI_FORMAT_R32G32B32A32_FLOAT,
+                ViewDimension: D3D_SRV_DIMENSION_BUFFER,
+                Anonymous: D3D11_SHADER_RESOURCE_VIEW_DESC_0 {
+                    Buffer: D3D11_BUFFER_SRV {
+                        Anonymous1: D3D11_BUFFER_SRV_0 { FirstElement: 0 },
+                        Anonymous2: D3D11_BUFFER_SRV_1 { NumElements: (size_of::<Constants>() / 16) as u32 },
+                    },
+                },
+            };
+            let mut numbers = None;
+            device.CreateShaderResourceView(&constants, Some(&desc), Some(&mut numbers))?;
+            Ok(Renderer { device, context, vs: vs.unwrap(), ps: ps.unwrap(), constants, numbers: numbers.unwrap(), target: None, dot: [0.0; 4] })
         }
     }
 
@@ -109,7 +147,7 @@ impl Renderer {
             c.IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
             c.VSSetShader(&self.vs, None);
             c.PSSetShader(&self.ps, None);
-            c.PSSetConstantBuffers(0, Some(&[Some(self.constants.clone())]));
+            c.PSSetShaderResources(0, Some(&[Some(self.numbers.clone())]));
             c.Draw(3, 0);
         }
     }

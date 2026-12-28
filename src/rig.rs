@@ -22,7 +22,7 @@ const PIVOT: f32 = 22.0;
 
 type F4 = [f32; 4];
 
-/// Khớp với cbuffer trong cat.hlsl.
+/// Khớp với tbuffer trong cat.hlsl.
 #[derive(Clone, Copy)]
 #[repr(C)]
 pub struct Constants {
