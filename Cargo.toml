@@ -3,7 +3,7 @@ members = [".", "installer"]
 default-members = ["."]
 
 [workspace.package]
-version = "1.0.7"
+version = "1.0.8"
 
 [package]
 name = "puwpet"
