@@ -71,10 +71,10 @@ pub struct Shape {
 const CAT: Shape = Shape {
     drop: 0.0,
     long: 0.0,
-    skull: V3(18.6, 20.4, 18.6),
-    muzzle: (V3(17.0, 4.2, -7.2), 6.2),
+    skull: V3(17.4, 20.4, 18.6),
+    muzzle: (V3(15.4, 4.4, -7.6), 5.2),
     furry: false,
-    melt: 6.0,
+    melt: 4.0,
     eye: [8.8, 1.4, 4.5],
     ear: [(V3(-3.0, 10.2, 4.5), 9.4), (V3(-3.5, 17.0, 30.5), 1.2)],
     tail_length: 1.0,
@@ -82,7 +82,7 @@ const CAT: Shape = Shape {
     tail: [5.0, 5.15, 3.9],
     nose: [-0.2, 0.098, 0.068, -0.38],
     tongue: 0.0,
-    whisker: [V3(19.8, 8.6, -7.2), V3(12.0, 29.0, -7.7)],
+    whisker: [V3(18.2, 8.6, -7.4), V3(11.0, 29.0, -7.9)],
 };
 const HUSKY: Shape = Shape {
     drop: 0.0,
