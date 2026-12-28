@@ -426,29 +426,27 @@ float4 eyes(float4 pixel, float3 ro, float3 dir, float depth) {
             float3 v = -float3(dot(dir, w), dot(dir, U.xyz), dot(dir, o)), l = float3(dot(key, w), dot(key, U.xyz), dot(key, o));
             float2 e = float2(dog ? x * 1.08 : x, y / open);
             float r = length(e);
-            // Giác mạc là chỏm cầu trong suốt: tia nhìn khúc xạ qua rồi mới tới tròng mắt nằm sâu bên trong.
-            float3 dome = float3(e * .8, sqrt(max(1 - .64 * r * r, .05))), bent = refract(-v, dome, 1 / 1.376);
-            float2 deep = e - bent.xy / min(bent.z, -.3) * .5 * saturate(1 - r * r) + float2(.1, 0);
-            // Đốm sáng nằm ở chỗ phản xạ đèn, nhưng giữ trong lòng đen để góc nào cũng thấy.
-            float2 glint = normalize(v + l).xy * .8;
-            glint *= .4 / max(.4, length(glint));
+            // Hình càng nhỏ thì bóng mí và rìa sẫm càng nhạt, cho còn thấy màu mắt.
+            float tiny = ss(.16, .36, fw), fine = ss(.34, .12, fw);
+            // Đốm sáng trượt theo đèn trên mặt cầu, giữ trong lòng đen để góc nào cũng thấy.
+            float3 h = normalize(v + l);
+            float2 glint = h.xy / max(h.z, .25) / 1.55;
+            glint *= .42 / max(.42, length(glint));
             float2 lit = glint / max(length(glint), .01);
-
-            // Tròng mắt: đèn xuyên qua hắt sáng phía đối diện, vân mờ tỏa ra, rìa sẫm.
+            // Lòng đen nằm sâu sau lớp trong suốt, chỉ lệch nhẹ để vẫn tròn đều giữa mắt.
+            float2 deep = e - v.xy / max(v.z, .45) * .1 * saturate(1 - r * r);
             float far = length(deep), turn = atan2(deep.y, deep.x);
-            col = lerp(IrisTop.rgb, IrisBottom.rgb, ss(.8, -.85, deep.y));
-            col *= 1 + .6 * ss(-.2, 1, dot(deep, -lit)) * ss(.3, .8, far);
-            col *= 1 + .1 * ss(.34, .12, fw) * ss(.3, .55, far) * ss(1, .8, far) * (sin(turn * 23 + sin(turn * 7) * 2) * .6 + sin(turn * 41) * .4);
-            col *= lerp(1, .45, ss(.7, 1.02, r));
-            float hole = dog ? .48 : .6;
-            col = lerp(col, rgb(9, 8, 12), ss(1.05 + fw / hole, .95, far / hole));
-            // Mí trên đổ bóng, cả con mắt sáng tối theo đèn như lông quanh nó.
-            col *= lerp(1, dog ? .68 : .42, ss(.15, 1, e.y + .12 * x * x)) * lerp(.72, 1.08, saturate(dot(normalize(float3(e * .75, 1)), l) * .7 + .4));
-            // Rìa mắt soi bóng trời, giữa mắt gần như trong.
-            float3 back = reflect(-v, dome);
-            float mirror = pow(1 - saturate(dot(v, dome)), 5) * .35 * ss(.5, 1, r);
-            col = lerp(col, lerp(float3(.2, .17, .15), float3(.62, .74, .9), ss(-.15, .35, back.y)), mirror * open);
-            float shine = ss(.21 + fw * .4, .14 - fw * .3, length(e - glint));
+            col = lerp(IrisTop.rgb, IrisBottom.rgb, dog ? ss(.35, -.95, deep.y) : ss(.8, -.85, deep.y));
+            col *= 1 + .55 * ss(-.2, 1, dot(deep, -lit)) * ss(.3, .8, far) + .12 * tiny;
+            col *= 1 + .05 * fine * ss(.3, .55, far) * ss(1, .8, far) * (sin(turn * 23 + sin(turn * 7) * 2) * .6 + sin(turn * 41) * .4);
+            col *= lerp(1, .45, ss(dog ? .7 : .8, 1.02, r) * (1 - tiny));
+            float3 iris = col;
+            float hole = dog ? lerp(.67, .6, tiny) : .76;
+            col = lerp(col, rgb(9, 8, 12), ss(1.05 + fw * .6 / hole, .95 - fw * .4 / hole, far / hole));
+            col *= lerp(1, lerp(.42, .7, tiny), ss(.15, 1, e.y + .12 * x * x)) * lerp(.72, 1.08, saturate(dot(normalize(float3(e * .75, 1)), l) * .7 + .4));
+            // Trời hắt nhẹ lên mặt ướt.
+            col += (iris * .5 + float3(.03, .035, .045)) * ss(.45, 1, r) * ss(-.1, .9, dot(e, lit)) * open;
+            float shine = ss(.22 + fw * .4, .14 - fw * .3, length((e - glint) * float2(1, .9)));
             if (fw > .22) {
                 // Hình nhỏ thì đốm sáng chỉ cỡ một điểm ảnh: cho nằm trọn một điểm, không thì loang thành ô xám.
                 float2 off = on_screen(q) - on_screen(o * 2.4 + (w * glint.x + U.xyz * (glint.y * open)) * Eye.w);
@@ -456,6 +454,8 @@ float4 eyes(float4 pixel, float3 ro, float3 dir, float depth) {
                 shine = all(floor(here) == floor(there));
             }
             col = lerp(col, float3(1, .99, .97), open * shine);
+            // Ánh phản xạ thứ hai, mờ, ở phía đối diện; chỉ có khi hình đủ lớn.
+            col = lerp(col, 1, open * .22 * fine * ss(.17, .02, length(e + glint * .75)));
             if (dog) {
                 // Mắt chó không viền, chỉ có quầng mềm.
                 alpha = ss(1 + fw, 1, r);
