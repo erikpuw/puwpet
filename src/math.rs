@@ -25,7 +25,13 @@ impl Mul<f32> for V3 {
 }
 impl V3 {
     pub fn len(self) -> f32 {
-        (self.0 * self.0 + self.1 * self.1 + self.2 * self.2).sqrt()
+        self.dot(self).sqrt()
+    }
+    pub fn dot(self, o: V3) -> f32 {
+        self.0 * o.0 + self.1 * o.1 + self.2 * o.2
+    }
+    pub fn unit(self) -> V3 {
+        self * (1.0 / self.len())
     }
     pub fn cross(self, o: V3) -> V3 {
         V3(self.1 * o.2 - self.2 * o.1, self.2 * o.0 - self.0 * o.2, self.0 * o.1 - self.1 * o.0)

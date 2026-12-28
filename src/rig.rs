@@ -5,7 +5,7 @@ use crate::pet::{Pet, Shape, COLORS};
 use crate::pose::{Act, Animator, Eyes, Pose, DESK, SPINE, TAIL};
 use std::f32::consts::PI;
 
-const LEGS: usize = 9;
+const LEGS: usize = 5;
 /// Ba sợi mỗi bên, mỗi sợi là đường cong qua ba điểm.
 const WHISKERS: usize = 6;
 /// Số chữ z cùng bay khi ngủ.
@@ -33,10 +33,13 @@ pub struct Constants {
     front: F4,
     left: F4,
     up: F4,
-    ear1: F4,
-    ear2: F4,
     dorsal: F4,
     side: F4,
+    skull: F4,
+    muzzle: F4,
+    eye: F4,
+    gaze: F4,
+    ear: [F4; 3],
     clip: F4,
     view: F4,
     face: F4,
@@ -129,15 +132,12 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat
     }
     let (hip, chest) = (p.spine[0], p.spine[SPINE - 1]);
     add(chest, p.radius[SPINE - 1] * 0.95, chest.mix(p.head, 0.55), 12.4, 0.0, 1.0);
-    add(p.head, 1.0, p.head, 1.0, 0.0, 1.0);
-    add(on_head(shape.muzzle[0].0), shape.muzzle[0].1, on_head(shape.muzzle[1].0), shape.muzzle[1].1, 0.0, 1.0);
-    let tips = [1.0, -1.0].map(|s| {
-        let [(base, wide), (tip, narrow)] = shape.ear;
-        // Tai cụp ra sau khi chạy nhanh hoặc choáng.
-        let tip = on_head(V3(tip.0 - 11.0 * p.ears, s * (tip.1 + 5.0 * p.ears), tip.2 - 7.0 * p.ears));
-        add(on_head(V3(base.0, s * base.1, base.2)), wide, tip, narrow, 0.0, 1.0);
-        tip
-    });
+    let [(ear, ear_wide), (tip, ear_thick)] = shape.ear;
+    // Tai cụp ra sau khi chạy nhanh hoặc choáng.
+    let tip = V3(tip.0 - 11.0 * p.ears, tip.1 + 5.0 * p.ears, tip.2 - 7.0 * p.ears);
+    // Hộp sọ và chót tai, để tính khung bao.
+    let crown = [(p.head, 22.0 + fluff), (on_head(tip), ear_thick), (on_head(V3(tip.0, -tip.1, tip.2)), ear_thick)]
+        .map(|(v, r)| with(place(p, v), r));
     for i in 0..4 {
         let (fore, s) = (i < 2, if i % 2 == 0 { 1.0 } else { -1.0 });
         let root = if fore { chest + V3(0.0, s * 5.8, -4.0) } else { hip + V3(0.0, s * 6.6, -3.0) };
@@ -175,17 +175,14 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat
             4 => TAIL_START..CONES,
             _ => 0..LEGS,
         };
-        let ends = || a[range.clone()].iter().chain(&b[range.clone()]);
+        let extra: &[F4] = if j == 5 { &crown } else { &[] };
+        let ends = || a[range.clone()].iter().chain(&b[range.clone()]).chain(extra);
         let mut c = [0.0; 4];
         for (axis, value) in c.iter_mut().enumerate().take(3) {
             let (low, high) = ends().fold((f32::MAX, f32::MIN), |(l, h), e| (l.min(e[axis]), h.max(e[axis])));
             *value = (low + high) / 2.0;
         }
         c[3] = ends().map(|e| (V3(e[0], e[1], e[2]) - V3(c[0], c[1], c[2])).len() + e[3]).fold(0.0, f32::max);
-        if j == 5 {
-            // Hộp sọ to hơn điểm mốc của nó.
-            c[3] = c[3].max((place(p, p.head) - V3(c[0], c[1], c[2])).len() + 22.0 + fluff);
-        }
         c
     });
 
@@ -196,8 +193,8 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat
     // Khung chữ nhật quanh mèo trên màn hình, ngoài khung thì không cần tính.
     let mut farthest = f32::MIN;
     let mut clip = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
-    for (i, e) in a.iter().enumerate().chain(b.iter().enumerate()).chain(whiskers.iter().map(|w| (CONES, w))) {
-        let r = if i == SPINE { 22.0 + fluff } else { e[3] } + 3.0;
+    for e in a.iter().chain(&b).chain(&crown).chain(&whiskers) {
+        let r = e[3] + 3.0;
         let (x, y) = on_screen(V3(e[0], e[1], e[2]));
         let depth = e[0] * sh + e[1] * ch;
         // Bóng đổ nằm trên mặt đất nên khung phải phủ cả chỗ đó.
@@ -220,22 +217,37 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat
     let mode = cat.eyes();
     // Còn hé rất ít thì coi như ngậm, khỏi tính khoang miệng.
     let ajar = |v: f32| if v > 0.03 { v } else { 0.0 };
+    // Mắt đặt trên mặt sọ và nhìn thẳng ra theo độ cong ở chỗ đó.
+    let (skull, [side, high, big]) = (shape.skull, shape.eye);
+    let ahead = skull.0 * (1.0 - (side / skull.1).powi(2) - (high / skull.2).powi(2)).sqrt();
+    let gaze = (side / skull.1.powi(2)).atan2(ahead / skull.0.powi(2));
+    let open = if mode == Eyes::Open { p.open } else { 1.0 };
+    // Mắt nhắm chỉ còn một nét trên da thì không khoét hốc. Số 0,3 khớp với `eyes` trong cat.hlsl.
+    let socket = if matches!(mode, Eyes::Open | Eyes::Dizzy) && open >= 0.3 { open } else { 0.0 };
+    let axis = tip - ear;
+    let (long, axis) = (axis.len(), axis.unit());
+    // Lòng tai mở ra trước và chếch sang bên.
+    let wide = V3(0.86, 0.5, 0.0);
+    let opening = (wide - axis * wide.dot(axis)).unit();
     Constants {
         a,
         b,
         along,
         bounds,
         head: with(place(p, p.head), farthest),
-        front: with(turn(p, front), shape.eye[1]),
-        left: with(turn(p, left), shape.eye[0]),
+        front: with(turn(p, front), ajar(cat.gape)),
+        left: with(turn(p, left), shape.tongue * ajar(cat.tongue)),
         up: with(turn(p, up), shape.melt),
-        ear1: with(place(p, tips[0]), shape.tongue * ajar(cat.tongue)),
-        ear2: with(place(p, tips[1]), ajar(cat.gape)),
         dorsal: with(turn(p, V3(0.0, 0.0, 1.0)), if shape.furry { 1.0 } else { 0.0 }),
-        side: with(turn(p, V3(0.0, 1.0, 0.0)), shape.eye[2]),
+        side: with(turn(p, V3(0.0, 1.0, 0.0)), 0.0),
+        skull: with(skull, skull.0.min(skull.1).min(skull.2)),
+        muzzle: with(shape.muzzle.0, shape.muzzle.1),
+        eye: with(V3(ahead, side, high), big),
+        gaze: [gaze.cos(), gaze.sin(), socket, 0.0],
+        ear: [with(ear, ear_wide), with(axis, long), with(opening, ear_thick)],
         clip,
         view: [width as f32, height as f32, scale, if flat { 1.0 } else { 0.0 }],
-        face: [ch, sh, if mode == Eyes::Open { p.open } else { 1.0 }, mode as i32 as f32 + cat.time.fract() * 0.5],
+        face: [ch, sh, open, mode as i32 as f32 + cat.time.fract() * 0.5],
         coat: pet.colors(),
         nose: shape.nose,
         whiskers,

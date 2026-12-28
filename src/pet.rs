@@ -43,13 +43,17 @@ pub struct Shape {
     /// Hạ thân xuống cho chân ngắn, và kéo dài lưng.
     pub drop: f32,
     pub long: f32,
-    pub muzzle: [(V3, f32); 2],
+    /// Hộp sọ: nửa dài, nửa rộng, nửa cao.
+    pub skull: V3,
+    /// Má mõm bên trái và bán kính.
+    pub muzzle: (V3, f32),
     /// Có chùm lông xù ở má và ngực.
     pub furry: bool,
     /// Mõm hòa vào má nhiều hay ít.
     pub melt: f32,
     /// Mắt cách giữa mặt bao xa, cao bao nhiêu và to bao nhiêu.
     pub eye: [f32; 3],
+    /// Vành tai trái: gốc và nửa rộng, chót và nửa bề dày.
     pub ear: [(V3, f32); 2],
     pub tail_length: f32,
     /// Đuôi cuộn lên lưng bao nhiêu khi đứng.
@@ -67,26 +71,28 @@ pub struct Shape {
 const CAT: Shape = Shape {
     drop: 0.0,
     long: 0.0,
-    muzzle: [(V3(10.0, -3.6, -6.4), 8.2), (V3(10.0, 3.6, -6.4), 8.2)],
+    skull: V3(18.6, 20.4, 18.6),
+    muzzle: (V3(17.0, 4.2, -7.2), 6.2),
     furry: false,
-    melt: 5.0,
-    eye: [8.6, 0.0, 4.4],
-    ear: [(V3(-2.5, 11.2, 9.5), 10.4), (V3(-3.5, 17.6, 32.5), 1.5)],
+    melt: 6.0,
+    eye: [8.8, 1.4, 4.5],
+    ear: [(V3(-3.0, 10.2, 4.5), 9.4), (V3(-3.5, 17.0, 30.5), 1.2)],
     tail_length: 1.0,
     curl: 0.0,
     tail: [5.0, 5.15, 3.9],
-    nose: [-0.235, 0.098, 0.062, -0.4],
+    nose: [-0.2, 0.098, 0.068, -0.38],
     tongue: 0.0,
-    whisker: [V3(16.0, 7.5, -7.5), V3(12.0, 30.0, -8.0)],
+    whisker: [V3(19.8, 8.6, -7.2), V3(12.0, 29.0, -7.7)],
 };
 const HUSKY: Shape = Shape {
     drop: 0.0,
     long: 2.0,
-    muzzle: [(V3(16.8, -4.0, -7.8), 7.6), (V3(16.8, 4.0, -7.8), 7.6)],
+    skull: V3(18.6, 21.4, 18.4),
+    muzzle: (V3(16.8, 4.0, -7.8), 7.6),
     furry: true,
     melt: 6.0,
     eye: [9.3, 2.0, 4.6],
-    ear: [(V3(-2.5, 11.0, 10.0), 9.6), (V3(-3.0, 16.0, 26.0), 2.6)],
+    ear: [(V3(-3.0, 9.8, 3.5), 10.6), (V3(-3.0, 16.2, 26.6), 1.8)],
     tail_length: 0.86,
     curl: 2.4,
     tail: [6.0, 9.6, 4.0],
