@@ -77,7 +77,7 @@ dependencies = [
 
 [[package]]
 name = "puwpet"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "windows",
  "windows-numerics",
@@ -86,7 +86,7 @@ dependencies = [
 
 [[package]]
 name = "puwpet-setup"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "flate2",
  "puwpet",
