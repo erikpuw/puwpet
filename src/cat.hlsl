@@ -332,8 +332,48 @@ float3 local(float3 v) { return float3(v.x * face.x + v.y * face.y, -v.x * face.
 
 // Bóng trên đất nhòe sẵn nên bốn ô của một điểm ảnh dùng chung một lần tính.
 static float ground = -1;
+// Khoảng cách 2D từ điểm `p` tới đoạn thẳng `a..b`.
+float seg2(float2 p, float2 a, float2 b) {
+    float2 ba = b - a;
+    float h = saturate(dot(p - a, ba) / max(dot(ba, ba), 1e-4));
+    return length(p - a - ba * h);
+}
+
+// Bóng đổ chiếu thẳng 2D theo hướng đèn từ khung xương (0 lần gọi map()).
+float ground_shadow(float3 g) {
+    float3 lean = local(float3(-.5, -.1, 1));
+    float2 p = g.xy;
+    float cast = 0, contact = 0;
+    [loop] for (int i = 0; i < 4; i++) {
+        float ha = max(A[i].z, 0), hb = max(B[i].z, 0);
+        float2 pa = A[i].xy - lean.xy * ha, pb = B[i].xy - lean.xy * hb;
+        float h = (ha + hb) * .5, r = (A[i].w + B[i].w) * .5;
+        float soft = 3 + h * .09;
+        cast = max(cast, ss(soft, -soft, seg2(p, pa, pb) - r));
+        contact = max(contact, ss(9, -6, seg2(p, A[i].xy, B[i].xy) - r) * ss(18, 4, h));
+    }
+    // Đầu
+    float hh = max(H.z, 0), sh = 3 + hh * .09;
+    cast = max(cast, ss(sh, -sh, length(p - (H.xy - lean.xy * hh)) - Skull.w));
+    // Bốn bàn chân
+    [loop] for (int j = 0; j < 4; j++) {
+        float4 foot = B[7 + j * 3];
+        float hf = max(foot.z, 0), sf = 3 + hf * .09;
+        cast = max(cast, ss(sf, -sf, length(p - (foot.xy - lean.xy * hf)) - foot.w));
+        contact = max(contact, ss(9, -6, length(p - foot.xy) - foot.w) * ss(16, 4, hf));
+    }
+    // Ba điểm dọc đuôi
+    [loop] for (int k = 0; k < 3; k++) {
+        float4 tail = B[20 + k * 6];
+        float ht = max(tail.z, 0), st = 3 + ht * .09;
+        cast = max(cast, ss(st, -st, length(p - (tail.xy - lean.xy * ht)) - tail.w));
+    }
+    float x = dot(g, local(float3(1, 0, 0)));
+    return max(.3 * contact, .2 * cast * ss(73, 58, x));
+}
+
 // Vẽ thân; depth là độ sâu chạm da, rất xa nếu không chạm.
-// Gộp raymarch, bóng và normal/ao dùng chung một chỗ gọi map() để thu gọn mã vẽ trên iGPU.
+// Gộp raymarch và normal/ao dùng chung một chỗ gọi map() để thu gọn mã vẽ trên iGPU.
 float4 body(float3 ro, float3 dir, out float depth) {
     float near = clamp(.12 / view.z, .02, .1), dm = 1e3, tm = 20;
     float3 oc = ro - hull.xyz;
@@ -342,30 +382,24 @@ float4 body(float3 ro, float3 dir, out float depth) {
     if (disc > 0) {
         t_end = min(155.0, -hb + sqrt(disc));
     }
-    int stage = t <= t_end ? 0 : 1;
-    int step = 0;
-    float cov = 0, shadow = 0, cast = 0;
+    int stage = 0, step = 0;
+    float cov = 0, shadow = 0;
     float3 g = ro + dir * (-ro.z / dir.z);
     bool need_shadow = dot(g, local(float3(0, 1, 0))) < H.w;
-    float3 lean = local(float3(-.5, -.1, 1));
-    float highest = 34 + clip_box.w / CP;
     float3 p = 0, n = 0;
     float ao = 0;
     depth = 1e3;
 
-    if (stage == 1) {
+    if (t > t_end) {
         if (!need_shadow) return float4(0, 0, 0, 0);
-        if (ground >= 0) return float4(0, 0, 0, ground);
-        step = -1;
+        if (ground < 0) ground = ground_shadow(g);
+        return float4(0, 0, 0, ground);
     }
 
-    [loop] for (int iter = 0; iter < 160; iter++) {
+    [loop] for (int iter = 0; iter < 136; iter++) {
         float3 q, e = 0;
         if (stage == 0) {
             q = ro + dir * t;
-        } else if (stage == 1) {
-            float h = 2 + (highest - 2) * step / 18;
-            q = step < 0 ? float3(g.xy, 4) : g + lean * h;
         } else {
             e = .5773 * (2 * float3((((step + 3) >> 1) & 1), ((step >> 1) & 1), (step & 1)) - 1);
             q = step < 4 ? p + e * .24 : (step == 4 ? p + n * 6 : p + n * 2.2);
@@ -385,39 +419,12 @@ float4 body(float3 ro, float3 dir, out float depth) {
                 depth = dm <= near ? tm : 1e3;
                 cov = dm <= near ? 1 : saturate(.75 - dm * view.z);
                 if (cov < 1 && need_shadow) {
-                    if (ground >= 0) {
-                        shadow = ground;
-                        if (cov <= 0) return float4(0, 0, 0, shadow);
-                        p = ro + dir * tm;
-                        stage = 2;
-                        step = 0;
-                    } else {
-                        stage = 1;
-                        step = -1;
-                    }
-                } else {
-                    if (cov <= 0) return float4(0, 0, 0, 0);
-                    p = ro + dir * tm;
-                    stage = 2;
-                    step = 0;
+                    if (ground < 0) ground = ground_shadow(g);
+                    shadow = ground;
                 }
-            }
-        } else if (stage == 1) {
-            if (step < 0) {
-                shadow = .3 * ss(9, -6, d);
-            } else {
-                float h = 2 + (highest - 2) * step / 18;
-                float soft = 3 + h * .09;
-                cast = max(cast, ss(soft, -soft, d));
-            }
-            step++;
-            if (step >= 18 || cast >= .98) {
-                float x = dot(g, local(float3(1, 0, 0)));
-                shadow = max(shadow, .2 * cast * ss(73, 58, x));
-                ground = shadow;
                 if (cov <= 0) return float4(0, 0, 0, shadow);
                 p = ro + dir * tm;
-                stage = 2;
+                stage = 1;
                 step = 0;
             }
         } else {
