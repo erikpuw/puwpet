@@ -334,7 +334,7 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat
         letters,
         sparks,
         dot: [0.0; 4],
-        desk: [desk, DESK, if stars { 1.0 } else { 0.0 }, 0.0],
+        desk: [desk, DESK, if stars { 1.0 } else { 0.0 }, if cat.travel > 15.0 { 1.0 } else { 0.0 }],
         charms,
         hull,
         hair_box,

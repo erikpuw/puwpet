@@ -709,14 +709,15 @@ float4 shade(float2 at) {
     return pixel;
 }
 
-// Khử răng cưa: mỗi điểm ảnh chia bốn ô. Nếu giống các điểm xung quanh thì chỉ tính một ô.
+// Khử răng cưa: đang chạy nhanh thì vẽ 1 mẫu đúng tâm điểm ảnh; chậm hoặc đứng yên thì dùng 4 mẫu ở mép/mắt/râu.
 float4 ps(float4 at : SV_Position) : SV_Target {
     static const float2 spot[4] = { float2(-.5, -.5), float2(.5, .5), float2(.5, -.5), float2(-.5, .5) };
     float4 sum = 0;
+    bool fast = desk.w > .5;
     [loop] for (int i = 0; i < 4; i++) {
-        float4 one = shade(at.xy * 2 + spot[i]);
+        float4 one = shade(at.xy * 2 + (fast ? 0 : spot[i]));
         sum += one;
-        if (i == 0 && all(fwidth(one) < .03)) return one;
+        if (i == 0 && (fast || all(fwidth(one) < .03))) return one;
     }
     return sum * .25;
 }
