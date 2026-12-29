@@ -332,41 +332,49 @@ float3 local(float3 v) { return float3(v.x * face.x + v.y * face.y, -v.x * face.
 
 // Bóng trên đất nhòe sẵn nên bốn ô của một điểm ảnh dùng chung một lần tính.
 static float ground = -1;
-// Khoảng cách 2D từ điểm `p` tới đoạn thẳng `a..b`.
-float seg2(float2 p, float2 a, float2 b) {
-    float2 ba = b - a;
-    float h = saturate(dot(p - a, ba) / max(dot(ba, ba), 1e-4));
-    return length(p - a - ba * h);
+// Khoảng cách 2D tới một khúc thuôn chiếu xuống mặt đất, kèm độ cao tại điểm gần nhất.
+float2 seg_shadow(float2 p, float4 a, float4 b, float2 lean) {
+    float ha = max(a.z, 0), hb = max(b.z, 0);
+    float2 pa = a.xy - lean * ha, pb = b.xy - lean * hb;
+    float2 ba = pb - pa;
+    float t = saturate(dot(p - pa, ba) / max(dot(ba, ba), 1e-4));
+    return float2(length(p - pa - ba * t) - lerp(a.w, b.w, t), lerp(ha, hb, t));
 }
 
-// Bóng đổ chiếu thẳng 2D theo hướng đèn từ khung xương (0 lần gọi map()).
+// Bóng đổ chiếu thẳng 2D theo 1 hướng đèn, nối liền thân, cổ, đầu, 4 chân và đuôi (0 lần gọi map()).
 float ground_shadow(float3 g) {
-    float3 lean = local(float3(-.5, -.1, 1));
+    float2 lean = local(float3(-.5, -.1, 1)).xy;
     float2 p = g.xy;
     float cast = 0, contact = 0;
-    [loop] for (int i = 0; i < 4; i++) {
-        float ha = max(A[i].z, 0), hb = max(B[i].z, 0);
-        float2 pa = A[i].xy - lean.xy * ha, pb = B[i].xy - lean.xy * hb;
-        float h = (ha + hb) * .5, r = (A[i].w + B[i].w) * .5;
-        float soft = 3 + h * .09;
-        cast = max(cast, ss(soft, -soft, seg2(p, pa, pb) - r));
-        contact = max(contact, ss(9, -6, seg2(p, A[i].xy, B[i].xy) - r) * ss(18, 4, h));
+    // Bốn khúc lưng và khúc cổ.
+    [loop] for (int i = 0; i < 5; i++) {
+        float2 s = seg_shadow(p, A[i], B[i], lean);
+        float soft = 3 + s.y * .09;
+        cast = max(cast, ss(soft, -soft, s.x));
+        if (i < 4) {
+            float2 c = seg_shadow(p, A[i], B[i], 0);
+            contact = max(contact, ss(9, -6, c.x) * ss(18, 4, c.y));
+        }
     }
-    // Đầu
-    float hh = max(H.z, 0), sh = 3 + hh * .09;
-    cast = max(cast, ss(sh, -sh, length(p - (H.xy - lean.xy * hh)) - Skull.w));
-    // Bốn bàn chân
+    // Đoạn nối cổ -> đầu.
+    float2 hd = seg_shadow(p, B[4], float4(H.xyz, Skull.w), lean);
+    float sh = 3 + hd.y * .09;
+    cast = max(cast, ss(sh, -sh, hd.x));
+    // Bốn chân liền mạch (đùi/vai -> khớp -> bàn chân).
     [loop] for (int j = 0; j < 4; j++) {
-        float4 foot = B[7 + j * 3];
-        float hf = max(foot.z, 0), sf = 3 + hf * .09;
-        cast = max(cast, ss(sf, -sf, length(p - (foot.xy - lean.xy * hf)) - foot.w));
-        contact = max(contact, ss(9, -6, length(p - foot.xy) - foot.w) * ss(16, 4, hf));
+        int s0 = 5 + j * 3;
+        float2 u = seg_shadow(p, A[s0], B[s0], lean);
+        float2 l = seg_shadow(p, B[s0], B[s0 + 2], lean);
+        float su = 3 + u.y * .09, sl = 3 + l.y * .09;
+        cast = max(cast, max(ss(su, -su, u.x), ss(sl, -sl, l.x)));
+        float2 c = seg_shadow(p, B[s0 + 1], B[s0 + 2], 0);
+        contact = max(contact, ss(9, -6, c.x) * ss(16, 4, c.y));
     }
-    // Ba điểm dọc đuôi
-    [loop] for (int k = 0; k < 3; k++) {
-        float4 tail = B[20 + k * 6];
-        float ht = max(tail.z, 0), st = 3 + ht * .09;
-        cast = max(cast, ss(st, -st, length(p - (tail.xy - lean.xy * ht)) - tail.w));
+    // Đuôi liền mạch (4 đoạn nối khít phủ toàn bộ 16 khúc đuôi).
+    [loop] for (int k = 0; k < 4; k++) {
+        float2 tl = seg_shadow(p, A[17 + k * 4], B[20 + k * 4], lean);
+        float st = 3 + tl.y * .09;
+        cast = max(cast, ss(st, -st, tl.x));
     }
     float x = dot(g, local(float3(1, 0, 0)));
     return max(.3 * contact, .2 * cast * ss(73, 58, x));
