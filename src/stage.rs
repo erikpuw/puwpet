@@ -32,6 +32,8 @@ pub struct Stage {
     /// Giữ để hình còn gắn với cửa sổ.
     _target: IDCompositionTarget,
     screen: Option<Screen>,
+    /// Vị trí cửa sổ lần gần nhất, để tránh gọi SetWindowPos thừa khi đứng yên.
+    last_pos: Option<POINT>,
     /// Bộ vẽ gọn đang chuẩn bị; có rồi thì thay cho bộ vẽ nhanh để trả lại bộ nhớ.
     lean: Option<Receiver<Renderer>>,
 }
@@ -65,7 +67,7 @@ impl Stage {
             let visual = composition.CreateVisual()?;
             let screen = Screen::new(&renderer, scale)?;
             target.SetRoot(&visual)?;
-            let stage = Stage { window, renderer, composition, visual, _target: target, screen: Some(screen), lean };
+            let stage = Stage { window, renderer, composition, visual, _target: target, screen: Some(screen), last_pos: None, lean };
             stage.hang()?;
             Ok(stage)
         }
@@ -74,6 +76,7 @@ impl Stage {
     pub fn resize(&mut self, scale: f32) -> Result<()> {
         self.renderer.clear_state();
         self.screen = None;
+        self.last_pos = None;
         self.renderer.trim();
         self.screen = Some(unsafe { Screen::new(&self.renderer, scale)? });
         self.hang()
@@ -102,8 +105,12 @@ impl Stage {
                 let s = self.screen.as_ref().unwrap();
                 (s.place(cat), s.scale, s.ready)
             };
-            // Lỗi thoáng qua khi màn hình khóa; khung sau sẽ dời lại.
-            let _ = SetWindowPos(self.window, None, at.x, at.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            // Chỉ dời cửa sổ khi tọa độ thật sự đổi để không làm Windows vẽ lại tooltip dưới chuột.
+            if self.last_pos != Some(at) {
+                if SetWindowPos(self.window, None, at.x, at.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE).is_ok() {
+                    self.last_pos = Some(at);
+                }
+            }
             match self.lean.as_ref().map(Receiver::try_recv) {
                 Some(Ok(lean)) => {
                     self.lean = None;

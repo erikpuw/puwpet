@@ -74,15 +74,30 @@ fn show(draw: impl Fn(i32, f32) -> Vec<u32>) -> Result<()> {
         };
         let mut bits = std::ptr::null_mut();
         let color = Owned::new(CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0)?);
-        std::slice::from_raw_parts_mut(bits.cast::<u32>(), (size * size) as usize).copy_from_slice(&draw(size, dpi as f32 / 96.0));
-        // Ảnh trong suốt hoàn toàn thì Windows chỉ nhìn mặt nạ, nên bật hết để không hiện ô đen.
-        let clear = vec![0xFFu8; (size * size) as usize];
-        let mask = Owned::new(CreateBitmap(size, size, 1, 1, Some(clear.as_ptr().cast())));
+        let argb = draw(size, dpi as f32 / 96.0);
+        std::slice::from_raw_parts_mut(bits.cast::<u32>(), (size * size) as usize).copy_from_slice(&argb);
+        // Windows dựa vào mặt nạ 1-bit để đo cỡ con trỏ khi đặt tooltip; nếu để toàn 0xFF thì tooltip đè ngay lên hotspot gây chớp.
+        let mask_bits = and_mask(size, &argb);
+        let mask = Owned::new(CreateBitmap(size, size, 1, 1, Some(mask_bits.as_ptr().cast())));
         let middle = size as u32 / 2;
         let cursor = CreateIconIndirect(&ICONINFO { fIcon: false.into(), xHotspot: middle, yHotspot: middle, hbmMask: *mask, hbmColor: *color })?;
         // Windows giữ và tự hủy con trỏ này. Các hình khác như bàn tay, chữ I để nguyên.
         SetSystemCursor(HCURSOR(cursor.0), OCR_NORMAL)
     }
+}
+
+/// Tạo mặt nạ AND 1-bit chuẩn hàng 2-byte từ ảnh ARGB: bit 0 là đục, bit 1 là trong suốt.
+fn and_mask(size: i32, argb: &[u32]) -> Vec<u8> {
+    let row = ((size + 15) / 16 * 2) as usize;
+    let mut mask = vec![0xFFu8; row * size as usize];
+    for y in 0..size as usize {
+        for x in 0..size as usize {
+            if (argb[y * size as usize + x] >> 24) >= 128 {
+                mask[y * row + x / 8] &= !(0x80 >> (x & 7));
+            }
+        }
+    }
+    mask
 }
 
 /// Chấm đen viền trắng, mép mềm; mỗi điểm là 0xAARRGGBB.
@@ -110,5 +125,21 @@ mod tests {
             assert_eq!(at(size / 2 + (4.0 * scale).round() as i32) & 0xFFFFFF, 0xFFFFFF, "viền trắng");
             assert_eq!(at(0) >> 24, 0, "ngoài trong suốt");
         }
+    }
+
+    #[test]
+    fn mat_na_con_tro_khop_diem_cham_va_trong_suot_khi_rong() {
+        let size = 32;
+        let row = ((size + 15) / 16 * 2) as usize;
+        let bit = |mask: &[u8], x: usize, y: usize| (mask[y * row + x / 8] >> (7 - (x & 7))) & 1;
+
+        let dot = pixels(size, 1.0);
+        let mask = and_mask(size, &dot);
+        assert_eq!(bit(&mask, 16, 16), 0, "tâm chấm phải đục trong mặt nạ");
+        assert_eq!(bit(&mask, 16, 19), 0, "viền dưới chấm phải đục để Windows đo đúng chiều cao");
+        assert_eq!(bit(&mask, 0, 0), 1, "góc ngoài phải trong suốt");
+
+        let empty = vec![0u32; (size * size) as usize];
+        assert!(and_mask(size, &empty).into_iter().all(|b| b == 0xFF), "con trỏ tàng hình phải để toàn 0xFF");
     }
 }
