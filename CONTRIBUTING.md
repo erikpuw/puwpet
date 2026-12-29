@@ -2,6 +2,8 @@
 
 Bug reports, translation fixes and small pull requests are welcome. New here? Look for issues labelled [good first issue](https://github.com/erikpuw/puwpet/labels/good%20first%20issue).
 
+puwpet is a free, open-source project under the MIT License. All contributions are voluntary and unpaid.
+
 Please open an issue before you add a new pet or change how an existing pet looks or moves. The six current pets and their designs are settled, and puwpet is kept small and light on purpose.
 
 For a security problem, follow [SECURITY.md](SECURITY.md) and do not open a public issue.
