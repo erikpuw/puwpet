@@ -55,6 +55,26 @@ pub struct Constants {
     desk: F4,
     /// Tim khi được vuốt hoặc sao khi choáng: vị trí, cỡ, độ đậm (âm là nằm sau con thú).
     charms: [F4; HEARTS],
+    /// Quả cầu bao toàn bộ khung xương và lề an toàn, để tia không chạm thì bỏ qua vòng lặp.
+    hull: F4,
+    /// Khung 2D quanh râu trên màn hình.
+    hair_box: F4,
+    /// Khung 2D quanh toàn bộ phần cần vẽ (con thú, bóng, tim/sao, chữ z, vạch vỗ, chấm chuột).
+    draw_box: F4,
+}
+
+impl Constants {
+    /// Đặt dấu chấm chuột dưới bàn chân và nới khung vẽ cho đủ chỗ.
+    pub(crate) fn set_dot(&mut self, dot: F4) {
+        self.dot = dot;
+        if dot[2] > 0.0 {
+            let r = dot[2] + dot[3] + 3.0;
+            self.draw_box[0] = self.draw_box[0].min(dot[0] - r);
+            self.draw_box[1] = self.draw_box[1].min(dot[1] - r);
+            self.draw_box[2] = self.draw_box[2].max(dot[0] + r);
+            self.draw_box[3] = self.draw_box[3].max(dot[1] + r);
+        }
+    }
 }
 
 /// Khoảng cách từ tâm khung vẽ xuống chân mèo, theo đơn vị khung xương.
@@ -236,6 +256,59 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat
     // Lòng tai mở ra trước và chếch sang bên.
     let wide = V3(0.86, 0.5, 0.0);
     let opening = (wide - axis * wide.dot(axis)).unit();
+    let (mut min_b, mut max_b) = ([f32::MAX; 3], [f32::MIN; 3]);
+    for b in &bounds {
+        for k in 0..3 {
+            min_b[k] = min_b[k].min(b[k] - b[3]);
+            max_b[k] = max_b[k].max(b[k] + b[3]);
+        }
+    }
+    let hc = V3((min_b[0] + max_b[0]) * 0.5, (min_b[1] + max_b[1]) * 0.5, (min_b[2] + max_b[2]) * 0.5);
+    let hr = bounds.iter().map(|b| (V3(b[0], b[1], b[2]) - hc).len() + b[3]).fold(0.0, f32::max) + 16.0;
+    let hull = with(hc, hr);
+
+    let mut hair_box = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+    let mut fit_hair = |v: V3| {
+        let (x, y) = on_screen(v);
+        hair_box[0] = hair_box[0].min(x);
+        hair_box[1] = hair_box[1].min(y);
+        hair_box[2] = hair_box[2].max(x);
+        hair_box[3] = hair_box[3].max(y);
+    };
+    for tri in whiskers.chunks_exact(3) {
+        let [p0, p1, p2] = [tri[0], tri[1], tri[2]];
+        fit_hair(V3(p0[0], p0[1], p0[2]));
+        fit_hair(V3(p2[0], p2[1], p2[2]));
+        fit_hair(V3(2.0 * p1[0] - (p0[0] + p2[0]) * 0.5, 2.0 * p1[1] - (p0[1] + p2[1]) * 0.5, 2.0 * p1[2] - (p0[2] + p2[2]) * 0.5));
+    }
+    hair_box = [hair_box[0] - 4.0, hair_box[1] - 4.0, hair_box[2] + 4.0, hair_box[3] + 4.0];
+
+    let letters = letters(cat, top);
+    let sparks = sparks(cat);
+    let charms = if stars { dizzy_stars(cat.t, top, scale / SUPER as f32) } else { cat.hearts.map(|h| heart(h, (width as f32 / scale / 2.0, height as f32 / scale / 2.0))) };
+    let mut draw_box = clip;
+    let mut include = |x: f32, y: f32, r: f32| {
+        draw_box[0] = draw_box[0].min(x - r);
+        draw_box[1] = draw_box[1].min(y - r);
+        draw_box[2] = draw_box[2].max(x + r);
+        draw_box[3] = draw_box[3].max(y + r);
+    };
+    let charm_min = 7.5 / (scale / SUPER as f32);
+    for c in &charms {
+        if c[3] != 0.0 {
+            include(c[0], c[1], c[2].max(charm_min) * 1.8 + 4.0);
+        }
+    }
+    for z in &letters {
+        if z[3] > 0.0 {
+            include(z[0], z[1], z[2] + 4.0);
+        }
+    }
+    if sparks[2] > 0.0 {
+        include(sparks[0], sparks[1], 26.0);
+    }
+    draw_box = [draw_box[0] - 3.0, draw_box[1] - 3.0, draw_box[2] + 3.0, draw_box[3] + 3.0];
+
     Constants {
         a,
         b,
@@ -258,11 +331,14 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat
         coat: pet.colors(),
         nose: shape.nose,
         whiskers,
-        letters: letters(cat, top),
-        sparks: sparks(cat),
+        letters,
+        sparks,
         dot: [0.0; 4],
         desk: [desk, DESK, if stars { 1.0 } else { 0.0 }, 0.0],
-        charms: if stars { dizzy_stars(cat.t, top, scale / SUPER as f32) } else { cat.hearts.map(|h| heart(h, (width as f32 / scale / 2.0, height as f32 / scale / 2.0))) },
+        charms,
+        hull,
+        hair_box,
+        draw_box,
     }
 }
 

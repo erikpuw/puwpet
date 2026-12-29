@@ -121,6 +121,7 @@ fn run() -> Result<()> {
         let timer = CreateWaitableTimerExW(None, None, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS.0)?;
         let (mut last, mut next) = (Instant::now(), Instant::now());
         let mut away = false;
+        let mut was_asleep = false;
         // Lần chạm máy gần nhất, và từ đó tới nay chuột có động đậy không.
         let (mut touched, mut by_mouse) = (last_input(), false);
         loop {
@@ -153,6 +154,7 @@ fn run() -> Result<()> {
                 away = !away;
                 if away {
                     dot.set(Look::Arrow)?;
+                    stage.trim();
                 }
                 listen_to_mouse((!away).then_some(window))?;
                 let _ = ShowWindow(window, if away { SW_HIDE } else { SW_SHOWNOACTIVATE });
@@ -216,7 +218,12 @@ fn run() -> Result<()> {
                 dot.set(Look::UnderPaw)?;
             }
             // Càng nằm yên càng vẽ thưa cho nhẹ máy.
-            let pause = if cat.asleep() {
+            let asleep = cat.asleep();
+            if asleep && !was_asleep {
+                stage.trim();
+            }
+            was_asleep = asleep;
+            let pause = if asleep {
                 100_000
             } else if cat.resting() {
                 // Đuôi đang lắc thì vẽ dày hơn cho mượt.

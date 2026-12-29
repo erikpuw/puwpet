@@ -23,14 +23,19 @@ tbuffer Cat : register(t0) {
     float4 dot_at;   // dấu chấm dưới bàn chân: vị trí, bán kính, viền
     float4 desk;     // bàn phím nhỏ: hiện ra bao nhiêu, nằm trước thân bao xa; charms là sao (1) hay tim (0)
     float4 charms[6]; // tim hoặc sao: vị trí, cỡ, độ đậm (âm là nằm sau con thú)
+    float4 hull;      // quả cầu bao toàn bộ khung xương + lề an toàn
+    float4 hair_box;  // khung 2D quanh râu trên màn hình
+    float4 draw_box;  // khung 2D quanh toàn bộ phần cần vẽ
 };
 static const float SP = 0.3335, CP = 0.94275;
 // Hướng tới đèn: bên trái, phía trước, trên cao.
 static const float3 KEY = float3(-.5, -.62, .9);
 
 float4 vs(uint i : SV_VertexID) : SV_Position {
-    float2 p = float2(i & 2, (i << 1) & 2);
-    return float4(p * 2 - 1, 0, 1);
+    float2 inv = view.z / (view.xy * .5);
+    float2 lo = clamp(draw_box.xy * inv, -1, 1);
+    float2 hi = clamp(draw_box.zw * inv, -1, 1);
+    return float4((i & 1) ? hi.x : lo.x, (i & 2) ? lo.y : hi.y, 0, 1);
 }
 
 float ss(float a, float b, float x) { float t = saturate((x - a) / (b - a)); return t * t * (3 - 2 * t); }
@@ -154,7 +159,7 @@ float face_at(float3 v, float sk) {
 }
 float core(float3 p) {
     float d = cone(p, 0).x;
-    [unroll] for (int i = 1; i < 4; i++) d = smin(d, cone(p, i).x, 5);
+    [loop] for (int i = 1; i < 4; i++) d = smin(d, cone(p, i).x, 5);
     d = smin(d, cone(p, 4).x, 10);
     // Còn xa hẳn (ngoài tầm bóng và chỗ hòa khớp) thì trừ hao mõm và chùm lông, khỏi tính từng phần.
     float3 v = in_head(p);
@@ -178,12 +183,12 @@ float map(float3 p) {
     if (d < 14) d = core(p);
     bool near[5];
     // Đùi, vai và gốc đuôi liền vào thân trước.
-    [unroll] for (int j = 0; j < 5; j++) {
+    [loop] for (int j = 0; j < 5; j++) {
         near[j] = length(p - Q[j].xyz) - Q[j].w < max(d, 0) + 11;
         if (near[j]) d = smin(d, cone(p, j < 4 ? 5 + j * 3 : 17).x, j < 4 ? 10 : 7);
     }
     // Cẳng chân nối tiếp từ đùi; hòa ít để hai bàn chân cạnh nhau không dính.
-    [unroll] for (int k = 0; k < 4; k++) {
+    [loop] for (int k = 0; k < 4; k++) {
         if (near[k]) d = smin(d, smin(cone(p, 6 + k * 3).x, cone(p, 7 + k * 3).x, 2), 2.2);
     }
     if (near[4]) {
@@ -206,14 +211,6 @@ float2 limb(float3 p, int j) {
     }
     return float2(d, t / max(sum, 1e-20));
 }
-float3 normal(float3 p) {
-    float3 n = 0;
-    [loop] for (int i = 0; i < 4; i++) {
-        float3 e = .5773 * (2 * float3((((i + 3) >> 1) & 1), ((i >> 1) & 1), (i & 1)) - 1);
-        n += e * map(p + e * .24);
-    }
-    return normalize(n);
-}
 
 float3 rgb(float r, float g, float b) { return pow(float3(r, g, b) / 255, 2.2); }
 
@@ -229,6 +226,7 @@ float3 paint(float3 p, float3 n) {
     int kind = int(Base.w); // 0 điểm màu, 1 trơn, 2 vằn, 3 mảng trắng, 4 chó
     float aa = 1.2 / view.z, c = core(p), m = 0, own = 0, groove = 0;
     [loop] for (int j = 0; j < 5; j++) {
+        if (length(p - Q[j].xyz) - Q[j].w > c + 3.5) continue;
         float2 b = limb(p, j);
         float w = ss(3, -3, b.x - c), y = b.y, k = 0;
         bool leg = j < 4;
@@ -336,12 +334,18 @@ float3 local(float3 v) { return float3(v.x * face.x + v.y * face.y, -v.x * face.
 static float ground = -1;
 // Vẽ thân; depth là độ sâu chạm da, rất xa nếu không chạm.
 float4 body(float3 ro, float3 dir, out float depth) {
-    float near = clamp(.12 / view.z, .02, .1), t = 20, dm = 1e3, tm = t;
-    [loop] for (int i = 0; i < 128; i++) {
-        float d = map(ro + dir * t);
-        if (d < dm) { dm = d; tm = t; }
-        if (d < near || t > 155) break;
-        t += d * .96;
+    float near = clamp(.12 / view.z, .02, .1), dm = 1e3, tm = 20;
+    float3 oc = ro - hull.xyz;
+    float hb = dot(oc, dir), disc = hb * hb - (dot(oc, oc) - hull.w * hull.w);
+    if (disc > 0) {
+        float sd = sqrt(disc);
+        float t = 20.0, t_end = min(155.0, -hb + sd);
+        [loop] for (int i = 0; i < 128 && t <= t_end; i++) {
+            float d = map(ro + dir * t);
+            if (d < dm) { dm = d; tm = t; }
+            if (d < near) break;
+            t += d * .96;
+        }
     }
     depth = dm <= near ? tm : 1e3;
     float cov = dm <= near ? 1 : saturate(.75 - dm * view.z);
@@ -349,13 +353,19 @@ float4 body(float3 ro, float3 dir, out float depth) {
     float3 g = ro + dir * (-ro.z / dir.z);
     if (cov < 1 && dot(g, local(float3(0, 1, 0))) < H.w) {
         if (ground < 0) {
-            shadow = .3 * ss(9, -6, map(float3(g.xy, 4)));
             // Bóng ngả nhẹ sang phải: đi từ mặt đất về phía đèn, càng cao càng nhòe.
             float3 lean = local(float3(-.5, -.1, 1));
             float cast = 0, highest = 34 + clip_box.w / CP;
-            [loop] for (int j = 0; j < 18 && cast < .98; j++) {
-                float h = 2 + (highest - 2) * j / 18, soft = 3 + h * .09;
-                cast = max(cast, ss(soft, -soft, map(g + lean * h)));
+            [loop] for (int j = -1; j < 18 && cast < .98; j++) {
+                float h = 2 + (highest - 2) * j / 18;
+                float3 q = j < 0 ? float3(g.xy, 4) : g + lean * h;
+                float d = map(q);
+                if (j < 0) {
+                    shadow = .3 * ss(9, -6, d);
+                } else {
+                    float soft = 3 + h * .09;
+                    cast = max(cast, ss(soft, -soft, d));
+                }
             }
             float x = dot(g, local(float3(1, 0, 0)));
             shadow = max(shadow, .2 * cast * ss(73, 58, x));
@@ -365,9 +375,23 @@ float4 body(float3 ro, float3 dir, out float depth) {
     }
     if (cov <= 0) return float4(0, 0, 0, shadow);
 
-    float3 p = ro + dir * tm, n = normal(p), key = normalize(local(KEY));
+    float3 p = ro + dir * tm, n = 0;
+    float ao = 0;
+    [loop] for (int i = 0; i < 6; i++) {
+        float3 e = .5773 * (2 * float3((((i + 3) >> 1) & 1), ((i >> 1) & 1), (i & 1)) - 1);
+        float3 q = i < 4 ? p + e * .24 : (i == 4 ? p + n * 6 : p + n * 2.2);
+        float d = map(q);
+        if (i < 4) {
+            n += e * d;
+            if (i == 3) n = normalize(n);
+        } else if (i == 4) {
+            ao += saturate(d / 6) * .55;
+        } else {
+            ao += saturate(d / 2.2) * .45;
+        }
+    }
+    float3 key = normalize(local(KEY));
     float3 col = paint(p, n);
-    float ao = saturate(map(p + n * 6) / 6) * .55 + saturate(map(p + n * 2.2) / 2.2) * .45;
     float nk = dot(n, key), sky = n.z * .5 + .5, rim = pow(saturate(1 + dot(n, dir)), 3);
     if (view.w < .5) {
         float3 light = float3(1, .965, .91) * (.7 * saturate(nk * .5 + .5)) + float3(.40, .44, .53) * (.3 + .7 * sky) * ao;
@@ -535,17 +559,19 @@ float4 pet(float2 uv) {
     pixel = eyes(pixel, ro, dir, depth);
     if (Base.w > 3.5) pixel = snout_beads(pixel, ro, dir, depth);
     if (desk.x > 0) pixel = keyboard(pixel, ro, dir, depth);
-    [loop] for (int i = 0; i < 6; i++) {
-        float3 p0 = hair[i * 3].xyz - mid, p1 = hair[i * 3 + 1].xyz - mid, p2 = hair[i * 3 + 2].xyz - mid, from = p0;
-        [loop] for (int j = 1; j <= 6; j++) {
-            float s = j / 6.0;
-            float3 to = lerp(lerp(p0, 2 * p1 - (p0 + p2) * .5, s), lerp(2 * p1 - (p0 + p2) * .5, p2, s), s);
-            float2 q = float2(dot(from, right), dot(from, top)), e = float2(dot(to, right), dot(to, top)) - q;
-            float h = saturate(dot(uv - q, e) / max(dot(e, e), 1e-4)), along = (j - 1 + h) / 6;
-            float wide = max(.34 * (1 - .6 * along) * view.z, .62);
-            float cover = saturate(wide + .5 - length(uv - q - e * h) * view.z) * (1 - .45 * along * along);
-            if (80 + dot(lerp(from, to, h), dir) < depth + 1.2) a = max(a, cover);
-            from = to;
+    if (all(uv >= hair_box.xy) && all(uv <= hair_box.zw)) {
+        [loop] for (int i = 0; i < 6; i++) {
+            float3 p0 = hair[i * 3].xyz - mid, p1 = hair[i * 3 + 1].xyz - mid, p2 = hair[i * 3 + 2].xyz - mid, from = p0;
+            [loop] for (int j = 1; j <= 6; j++) {
+                float s = j / 6.0;
+                float3 to = lerp(lerp(p0, 2 * p1 - (p0 + p2) * .5, s), lerp(2 * p1 - (p0 + p2) * .5, p2, s), s);
+                float2 q = float2(dot(from, right), dot(from, top)), e = float2(dot(to, right), dot(to, top)) - q;
+                float h = saturate(dot(uv - q, e) / max(dot(e, e), 1e-4)), along = (j - 1 + h) / 6;
+                float wide = max(.34 * (1 - .6 * along) * view.z, .62);
+                float cover = saturate(wide + .5 - length(uv - q - e * h) * view.z) * (1 - .45 * along * along);
+                if (80 + dot(lerp(from, to, h), dir) < depth + 1.2) a = max(a, cover);
+                from = to;
+            }
         }
     }
     return lerp(pixel, float4(pow(Whisker.rgb, 1 / 2.2), 1), a);

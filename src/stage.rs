@@ -31,7 +31,7 @@ pub struct Stage {
     visual: IDCompositionVisual,
     /// Giữ để hình còn gắn với cửa sổ.
     _target: IDCompositionTarget,
-    screen: Screen,
+    screen: Option<Screen>,
     /// Bộ vẽ gọn đang chuẩn bị; có rồi thì thay cho bộ vẽ nhanh để trả lại bộ nhớ.
     lean: Option<Receiver<Renderer>>,
 }
@@ -65,23 +65,32 @@ impl Stage {
             let visual = composition.CreateVisual()?;
             let screen = Screen::new(&renderer, scale)?;
             target.SetRoot(&visual)?;
-            let stage = Stage { window, renderer, composition, visual, _target: target, screen, lean };
+            let stage = Stage { window, renderer, composition, visual, _target: target, screen: Some(screen), lean };
             stage.hang()?;
             Ok(stage)
         }
     }
 
     pub fn resize(&mut self, scale: f32) -> Result<()> {
-        self.screen = unsafe { Screen::new(&self.renderer, scale)? };
+        self.renderer.clear_state();
+        self.screen = None;
+        self.renderer.trim();
+        self.screen = Some(unsafe { Screen::new(&self.renderer, scale)? });
         self.hang()
+    }
+
+    /// Trả bộ nhớ tạm khi con thú ngủ hoặc bị ẩn.
+    pub fn trim(&self) {
+        self.renderer.trim();
     }
 
     /// Gắn tờ hình đang dùng vào cửa sổ, cửa sổ vừa khít hình.
     fn hang(&self) -> Result<()> {
+        let screen = self.screen.as_ref().unwrap();
         unsafe {
-            self.visual.SetContent(&self.screen.swap)?;
+            self.visual.SetContent(&screen.swap)?;
             self.composition.Commit()?;
-            let (width, height) = (self.screen.width as i32, self.screen.height as i32);
+            let (width, height) = (screen.width as i32, screen.height as i32);
             SetWindowPos(self.window, None, 0, 0, width, height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)
         }
     }
@@ -89,13 +98,19 @@ impl Stage {
     /// Dời con thú tới chỗ mới rồi vẽ dáng mới, `dot` là dấu chấm dưới bàn chân. Trả về `false` nếu card bận, chưa vẽ được.
     pub fn show(&mut self, cat: &Follower, chosen: Settings, dot: Option<[f32; 4]>) -> Result<bool> {
         unsafe {
-            let at = self.screen.place(cat);
+            let (at, scale, ready) = {
+                let s = self.screen.as_ref().unwrap();
+                (s.place(cat), s.scale, s.ready)
+            };
             // Lỗi thoáng qua khi màn hình khóa; khung sau sẽ dời lại.
             let _ = SetWindowPos(self.window, None, at.x, at.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
             match self.lean.as_ref().map(Receiver::try_recv) {
                 Some(Ok(lean)) => {
                     self.lean = None;
-                    self.screen = Screen::new(&lean, self.screen.scale)?;
+                    self.renderer.clear_state();
+                    self.screen = None;
+                    let screen = Screen::new(&lean, scale)?;
+                    self.screen = Some(screen);
                     let quick = std::mem::replace(&mut self.renderer, lean);
                     // Vẽ xong mới gắn vào cửa sổ, con thú không chớp tắt.
                     self.draw(cat, chosen, dot)?;
@@ -107,7 +122,7 @@ impl Stage {
                 Some(Err(TryRecvError::Disconnected)) => self.lean = None,
                 _ => {}
             }
-            if WaitForSingleObject(self.screen.ready, PATIENCE) != WAIT_OBJECT_0 {
+            if WaitForSingleObject(ready, PATIENCE) != WAIT_OBJECT_0 {
                 return Ok(false);
             }
         }
@@ -116,7 +131,7 @@ impl Stage {
     }
 
     fn draw(&mut self, cat: &Follower, chosen: Settings, dot: Option<[f32; 4]>) -> Result<()> {
-        let screen = &mut self.screen;
+        let screen = self.screen.as_mut().unwrap();
         self.renderer.dot = dot.unwrap_or_default();
         unsafe {
             self.renderer.paint(&screen.view, &cat.anim, chosen.pet, (screen.width, screen.height), screen.scale, chosen.flat);
@@ -126,6 +141,8 @@ impl Stage {
                 }
                 let voice = screen.voice.as_ref().unwrap();
                 voice.draw((screen.width, screen.height), screen.scale, &cat.anim, chosen, said)?;
+            } else {
+                screen.voice = None;
             }
             screen.swap.Present(0, DXGI_PRESENT(0)).ok()
         }
@@ -133,7 +150,7 @@ impl Stage {
 
     /// Dấu chấm ở đúng chỗ chuột, cùng cỡ với con trỏ thật. Con thú chưa chạy tới, chấm lọt ngoài khung thì không có.
     pub fn dot_at(&self, cat: &Follower, pointer: POINT, size: f32) -> Option<[f32; 4]> {
-        let s = &self.screen;
+        let s = self.screen.as_ref().unwrap();
         let place = s.place(cat);
         let x = (pointer.x - place.x) as f32 + 0.5 - s.width as f32 / 2.0;
         let y = s.height as f32 / 2.0 - (pointer.y - place.y) as f32 - 0.5;

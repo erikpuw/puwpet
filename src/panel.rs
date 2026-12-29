@@ -76,8 +76,8 @@ pub fn open() {
 
 struct Panel {
     scale: f32,
-    renderer: Renderer,
     target: ID2D1DCRenderTarget,
+    brush: ID2D1SolidColorBrush,
     write: IDWriteFactory,
     pictures: Vec<ID2D1Bitmap>,
     autostart: bool,
@@ -104,10 +104,11 @@ unsafe fn run() -> Result<()> {
     let format = D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_IGNORE };
     // Tự nhân tỉ lệ màn hình nên giữ 96 để một đơn vị là một điểm ảnh.
     let target = factory.CreateDCRenderTarget(&D2D1_RENDER_TARGET_PROPERTIES { pixelFormat: format, dpiX: 96.0, dpiY: 96.0, ..Default::default() })?;
+    let brush = target.CreateSolidColorBrush(&color(INK), None)?;
     let mut panel = Panel {
         scale: 1.0,
-        renderer: Renderer::new()?,
         target,
+        brush,
         write: DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?,
         pictures: vec![],
         autostart: settings::autostart(),
@@ -247,20 +248,21 @@ impl Panel {
         Ok(())
     }
 
-    /// Vẽ sẵn hình xem trước của mọi con theo kiểu tô đang chọn.
+    /// Vẽ sẵn hình xem trước của mọi con theo kiểu tô đang chọn, xong thì bỏ bộ vẽ tạm.
     unsafe fn draw_pictures(&mut self) -> Result<()> {
-        self.pictures = Pet::ALL.into_iter().map(|pet| self.picture(pet)).collect::<Result<_>>()?;
+        let mut renderer = Renderer::new()?;
+        self.pictures = Pet::ALL.into_iter().map(|pet| self.picture(&mut renderer, pet)).collect::<Result<_>>()?;
         Ok(())
     }
 
-    unsafe fn picture(&mut self, pet: Pet) -> Result<ID2D1Bitmap> {
+    unsafe fn picture(&mut self, renderer: &mut Renderer, pet: Pet) -> Result<ID2D1Bitmap> {
         let mut cat = Animator::new(REST_LEFT);
         cat.dog = pet.is_dog();
         cat.play(Act::Idle, true);
         let zoom = self.scale * PICTURE.0 as f32 / VIEW.0;
         let (width, height) = ((VIEW.0 * zoom).round() as u32, (VIEW.1 * zoom).round() as u32);
         let mut pixels = vec![0; (width * height * 4) as usize];
-        self.renderer.draw(&cat, pet, width, height, settings::current().flat, &mut pixels)?;
+        renderer.draw(&cat, pet, width, height, settings::current().flat, &mut pixels)?;
         let format = D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED };
         let properties = D2D1_BITMAP_PROPERTIES { pixelFormat: format, dpiX: 96.0, dpiY: 96.0 };
         self.target.CreateBitmap(D2D_SIZE_U { width, height }, Some(pixels.as_ptr().cast()), width * 4, &properties)
@@ -287,11 +289,12 @@ impl Panel {
         format.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
         format.SetTextAlignment(style.align)?;
         let text: Vec<u16> = text.encode_utf16().collect();
-        self.target.DrawText(&text, &format, &area, &self.brush(style.ink)?, D2D1_DRAW_TEXT_OPTIONS_CLIP, DWRITE_MEASURING_MODE_NATURAL);
+        self.target.DrawText(&text, &format, &area, self.brush(style.ink), D2D1_DRAW_TEXT_OPTIONS_CLIP, DWRITE_MEASURING_MODE_NATURAL);
         Ok(())
     }
-    unsafe fn brush(&self, hex: u32) -> Result<ID2D1SolidColorBrush> {
-        self.target.CreateSolidColorBrush(&color(hex), None)
+    unsafe fn brush(&self, hex: u32) -> &ID2D1SolidColorBrush {
+        self.brush.SetColor(&color(hex));
+        &self.brush
     }
     /// Hình bo góc, thụt vào `inset` để viền không bị cắt.
     fn round(&self, x: f32, y: f32, w: f32, h: f32, inset: f32, radius: f32) -> D2D1_ROUNDED_RECT {
@@ -333,10 +336,10 @@ impl Panel {
             (_, true, _) => BLUE_SOFT,
             _ => CARD_FILL,
         };
-        t.FillRoundedRectangle(&body, &self.brush(fill)?);
+        t.FillRoundedRectangle(&body, self.brush(fill));
         if id != DONE && !switch {
             let (edge, thick) = if on { (BLUE, 2.0) } else { (EDGE, 1.0) };
-            t.DrawRoundedRectangle(&body, &self.brush(edge)?, thick * self.scale, None);
+            t.DrawRoundedRectangle(&body, self.brush(edge), thick * self.scale, None);
         }
         let is_language = (LANGUAGES..AUTOSTART).contains(&id);
         let language = if is_language { Language::ALL[(id - LANGUAGES) as usize] } else { s.language };
@@ -351,15 +354,15 @@ impl Panel {
             area.bottom = (h - 6.0) * self.scale;
         } else if switch {
             // Công tắc gạt.
-            t.FillRoundedRectangle(&self.round(8.0, 12.0, 38.0, 20.0, 0.0, 10.0), &self.brush(if on { BLUE } else { OFF })?);
-            t.FillRoundedRectangle(&self.round(if on { 29.0 } else { 11.0 }, 15.0, 14.0, 14.0, 0.0, 7.0), &self.brush(CARD_FILL)?);
+            t.FillRoundedRectangle(&self.round(8.0, 12.0, 38.0, 20.0, 0.0, 10.0), self.brush(if on { BLUE } else { OFF }));
+            t.FillRoundedRectangle(&self.round(if on { 29.0 } else { 11.0 }, 15.0, 14.0, 14.0, 0.0, 7.0), self.brush(CARD_FILL));
             area.left = 56.0 * self.scale;
             style.align = DWRITE_TEXT_ALIGNMENT_LEADING;
             style.bold = false;
         }
         self.text(name, area, style)?;
         if state(ODS_FOCUS) && !state(ODS_NOFOCUSRECT) {
-            t.DrawRoundedRectangle(&self.round(0.0, 0.0, w, h, 1.0, 12.0), &self.brush(INK)?, 1.5 * self.scale, None);
+            t.DrawRoundedRectangle(&self.round(0.0, 0.0, w, h, 1.0, 12.0), self.brush(INK), 1.5 * self.scale, None);
         }
         t.EndDraw(None, None)
     }

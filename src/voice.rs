@@ -3,6 +3,8 @@ use crate::math::smooth;
 use crate::pose::{Act, Animator};
 use crate::rig;
 use crate::settings::Settings;
+use crate::words::Language;
+use std::cell::RefCell;
 use windows::core::{w, Result, HSTRING};
 use windows::Win32::Graphics::Direct2D::Common::*;
 use windows::Win32::Graphics::Direct2D::*;
@@ -14,10 +16,21 @@ use windows_numerics::{Matrix3x2, Vector2};
 const INK: D2D1_COLOR_F = D2D1_COLOR_F { r: 0.29, g: 0.2, b: 0.18, a: 1.0 };
 const PAPER: D2D1_COLOR_F = D2D1_COLOR_F { r: 1.0, g: 0.985, b: 0.96, a: 1.0 };
 
+struct CachedText {
+    language: Language,
+    size_bits: u32,
+    word: &'static str,
+    layout: IDWriteTextLayout,
+    metrics: DWRITE_TEXT_METRICS,
+}
+
 pub struct Voice {
     factory: ID2D1Factory,
     target: ID2D1RenderTarget,
     write: IDWriteFactory,
+    brush: ID2D1SolidColorBrush,
+    stroke: ID2D1StrokeStyle,
+    cached: RefCell<Option<CachedText>>,
 }
 
 impl Voice {
@@ -32,7 +45,9 @@ impl Voice {
             // Vẽ theo nét thật, không làm tròn vị trí theo điểm ảnh, thì viền mỏng mới đều các phía.
             let exact = write.CreateCustomRenderingParams(1.8, 0.0, 0.0, DWRITE_PIXEL_GEOMETRY_FLAT, DWRITE_RENDERING_MODE_OUTLINE)?;
             target.SetTextRenderingParams(&exact);
-            Ok(Voice { factory, target, write })
+            let brush = target.CreateSolidColorBrush(&INK, None)?;
+            let stroke = factory.CreateStrokeStyle(&D2D1_STROKE_STYLE_PROPERTIES { lineJoin: D2D1_LINE_JOIN_ROUND, ..Default::default() }, None)?;
+            Ok(Voice { factory, target, write, brush, stroke, cached: RefCell::new(None) })
         }
     }
 
@@ -43,21 +58,29 @@ impl Voice {
             let Settings { pet, language, .. } = chosen;
             // Thú cỡ nhỏ thì chữ vẫn phải đọc được.
             let size = (16.0 * scale).max(11.0);
-            let format = self.write.CreateTextFormat(
-                &HSTRING::from(language.font()),
-                None,
-                DWRITE_FONT_WEIGHT_BOLD,
-                DWRITE_FONT_STYLE_NORMAL,
-                DWRITE_FONT_STRETCH_NORMAL,
-                size,
-                w!(""),
-            )?;
-            format.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
             let word = if cat.act() == Act::Pet { language.purr() } else { language.voice(pet.is_dog()) };
-            let text: Vec<u16> = word.encode_utf16().collect();
-            let layout = self.write.CreateTextLayout(&text, &format, width, height)?;
-            let mut room = DWRITE_TEXT_METRICS::default();
-            layout.GetMetrics(&mut room)?;
+            let size_bits = size.to_bits();
+            let mut slot = self.cached.borrow_mut();
+            let need = slot.as_ref().is_none_or(|c| c.language != language || c.size_bits != size_bits || c.word != word);
+            if need {
+                let format = self.write.CreateTextFormat(
+                    &HSTRING::from(language.font()),
+                    None,
+                    DWRITE_FONT_WEIGHT_BOLD,
+                    DWRITE_FONT_STYLE_NORMAL,
+                    DWRITE_FONT_STRETCH_NORMAL,
+                    size,
+                    w!(""),
+                )?;
+                format.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
+                let text: Vec<u16> = word.encode_utf16().collect();
+                let layout = self.write.CreateTextLayout(&text, &format, width, height)?;
+                let mut metrics = DWRITE_TEXT_METRICS::default();
+                layout.GetMetrics(&mut metrics)?;
+                *slot = Some(CachedText { language, size_bits, word, layout, metrics });
+            }
+            let cached = slot.as_ref().unwrap();
+            let room = cached.metrics;
 
             // Bong bóng nằm phía lưng, chỗ trống cạnh tai, đuôi chỉ về phía đầu.
             let away = if cat.heading.cos() <= 0.0 { 1.0 } else { -1.0 };
@@ -87,20 +110,19 @@ impl Voice {
             path.EndFigure(D2D1_FIGURE_END_CLOSED);
             path.Close()?;
             let round = D2D1_ROUNDED_RECT { rect: D2D_RECT_F { left, top, right, bottom }, radiusX: h * 0.48, radiusY: h * 0.48 };
-            let soft = self.factory.CreateStrokeStyle(&D2D1_STROKE_STYLE_PROPERTIES { lineJoin: D2D1_LINE_JOIN_ROUND, ..Default::default() }, None)?;
 
             self.target.BeginDraw();
             self.target.SetTransform(&about_tip);
-            let brush = self.target.CreateSolidColorBrush(&INK, None)?;
+            self.brush.SetColor(&INK);
             // Tô viền cả hai mảnh trước, đổ nền sau thì chỗ nối không còn vạch.
-            self.target.DrawRoundedRectangle(&round, &brush, line * 2.0, None);
-            self.target.DrawGeometry(&tail, &brush, line * 2.0, &soft);
-            brush.SetColor(&PAPER);
-            self.target.FillRoundedRectangle(&round, &brush);
-            self.target.FillGeometry(&tail, &brush, None);
-            brush.SetColor(&INK);
-            let area = D2D_RECT_F { left: left + (w - room.width) / 2.0, top: top + (h - room.height) / 2.0, right: right + size, bottom };
-            self.target.DrawText(&text, &format, &area, &brush, D2D1_DRAW_TEXT_OPTIONS_NO_SNAP, DWRITE_MEASURING_MODE_NATURAL);
+            self.target.DrawRoundedRectangle(&round, &self.brush, line * 2.0, None);
+            self.target.DrawGeometry(&tail, &self.brush, line * 2.0, &self.stroke);
+            self.brush.SetColor(&PAPER);
+            self.target.FillRoundedRectangle(&round, &self.brush);
+            self.target.FillGeometry(&tail, &self.brush, None);
+            self.brush.SetColor(&INK);
+            let origin = Vector2 { X: left + (w - room.width) / 2.0, Y: top + (h - room.height) / 2.0 };
+            self.target.DrawTextLayout(origin, &cached.layout, &self.brush, D2D1_DRAW_TEXT_OPTIONS_NO_SNAP);
             self.target.EndDraw(None, None)?;
         }
         Ok(())

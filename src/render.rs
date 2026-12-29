@@ -3,11 +3,12 @@ use crate::pet::Pet;
 use crate::pose::Animator;
 use crate::rig::{self, Constants};
 use std::sync::atomic::{AtomicBool, Ordering};
-use windows::core::Result;
+use windows::core::{Interface, Result};
 use windows::Win32::Foundation::HMODULE;
 use windows::Win32::Graphics::Direct3D::*;
 use windows::Win32::Graphics::Direct3D11::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
+use windows::Win32::Graphics::Dxgi::IDXGIDevice3;
 
 /// `ps` trong cat.hlsl chia mỗi điểm ảnh thành 2x2 ô cho mép và mắt không bị răng cưa.
 pub(crate) const SUPER: u32 = 2;
@@ -85,8 +86,9 @@ impl Renderer {
             device.CreatePixelShader(include_bytes!(concat!(env!("OUT_DIR"), "/cat_ps.cso")), None, Some(&mut ps))?;
             let desc = D3D11_BUFFER_DESC {
                 ByteWidth: size_of::<Constants>() as u32,
-                Usage: D3D11_USAGE_DEFAULT,
+                Usage: D3D11_USAGE_DYNAMIC,
                 BindFlags: D3D11_BIND_SHADER_RESOURCE.0 as u32,
+                CPUAccessFlags: D3D11_CPU_ACCESS_WRITE.0 as u32,
                 ..Default::default()
             };
             device.CreateBuffer(&desc, None, Some(&mut constants))?;
@@ -135,20 +137,42 @@ impl Renderer {
         Ok(self.target.as_ref().unwrap())
     }
 
+    /// Bỏ gắn tờ hình và shader khỏi context trước khi hủy SwapChain.
+    pub(crate) fn clear_state(&self) {
+        unsafe { self.context.ClearState() };
+    }
+
+    /// Trả bộ nhớ tạm mà driver card đồ họa còn giữ.
+    pub(crate) fn trim(&self) {
+        unsafe {
+            self.context.ClearState();
+            self.context.Flush();
+            if let Ok(dxgi) = self.device.cast::<IDXGIDevice3>() {
+                dxgi.Trim();
+            }
+        }
+    }
+
     /// Vẽ con thú lên `view`, nền trong suốt.
     pub(crate) fn paint(&self, view: &ID3D11RenderTargetView, cat: &Animator, pet: Pet, (width, height): (u32, u32), scale: f32, flat: bool) {
         let mut constants = rig::build(cat, pet, width * SUPER, height * SUPER, scale * SUPER as f32, flat);
-        constants.dot = self.dot;
+        constants.set_dot(self.dot);
         let c = &self.context;
         unsafe {
-            c.UpdateSubresource(&self.constants, 0, None, (&raw const constants).cast(), 0, 0);
+            let mut map = D3D11_MAPPED_SUBRESOURCE::default();
+            if c.Map(&self.constants, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut map)).is_ok() {
+                std::ptr::write(map.pData.cast::<Constants>(), constants);
+                c.Unmap(&self.constants, 0);
+            }
+            c.ClearRenderTargetView(view, &[0.0, 0.0, 0.0, 0.0]);
             c.OMSetRenderTargets(Some(&[Some(view.clone())]), None);
             c.RSSetViewports(Some(&[D3D11_VIEWPORT { Width: width as f32, Height: height as f32, MaxDepth: 1.0, ..Default::default() }]));
-            c.IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            c.IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
             c.VSSetShader(&self.vs, None);
+            c.VSSetShaderResources(0, Some(&[Some(self.numbers.clone())]));
             c.PSSetShader(&self.ps, None);
             c.PSSetShaderResources(0, Some(&[Some(self.numbers.clone())]));
-            c.Draw(3, 0);
+            c.Draw(4, 0);
         }
     }
 
@@ -170,5 +194,11 @@ impl Renderer {
             c.Unmap(&t.staging, 0);
         }
         Ok(())
+    }
+}
+
+impl Drop for Renderer {
+    fn drop(&mut self) {
+        self.trim();
     }
 }
