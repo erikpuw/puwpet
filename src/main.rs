@@ -231,12 +231,9 @@ fn run() -> Result<()> {
             }
             was_asleep = asleep;
             let pause = if asleep {
-                100_000
-            } else if cat.anim.act() == Act::Type {
+                50_000
+            } else if cat.anim.act() == Act::Type || cat.resting() {
                 33_300
-            } else if cat.resting() {
-                // Đuôi đang lắc thì vẽ dày hơn cho mượt.
-                if cat.anim.dog || cat.anim.act() == Act::Idle { 33_300 } else { 50_000 }
             } else {
                 16_600
             };

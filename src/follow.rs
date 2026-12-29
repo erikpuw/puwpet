@@ -190,9 +190,17 @@ impl Follower {
         (x - (at.0 * c - at.1 * s) * self.scale, y + up * self.scale)
     }
 
-    /// Mèo đang nằm yên thì vẽ thưa lại cho nhẹ máy.
+    /// Mèo đang nằm yên thì vẽ thưa lại cho nhẹ máy. Chờ ngồi xuống, cuộn ngủ và kêu xong mới hạ nhịp.
     pub fn resting(&self) -> bool {
-        self.idle > 1.0 && self.anim.travel < 1.0 && matches!(self.anim.act(), Act::Idle | Act::Sit | Act::Wait | Act::Sleep)
+        if self.idle <= 1.0 || self.anim.travel >= 1.0 || self.anim.voice().is_some() {
+            return false;
+        }
+        match self.anim.act() {
+            Act::Idle | Act::Wait => true,
+            Act::Sit => self.anim.t > 0.9,
+            Act::Sleep => self.anim.t > 1.8,
+            _ => false,
+        }
     }
     pub fn asleep(&self) -> bool {
         self.anim.act() == Act::Sleep && self.anim.t > 2.0
