@@ -505,9 +505,9 @@ impl Animator {
         self.time += dt;
         let desk = if self.act == Act::Type { 1.0 } else { 0.0 };
         self.desk += (desk - self.desk) * (1.0 - (-14.0 * dt).exp());
-        self.purred += dt;
+        self.purred = (self.purred + dt).min(CALL);
         for heart in &mut self.hearts {
-            heart.age += dt;
+            heart.age = (heart.age + dt).min(Heart::LIFE);
         }
         // Chó thè lưỡi thở khi ngồi và khi được vuốt, sắp sủa thì rụt vào; kêu thì con nào cũng há miệng, rừ thì không.
         let barks = self.act == Act::Sit && (CALL_AFTER - 0.25..CALL_AFTER + 0.7 * CALL).contains(&self.t);
@@ -520,7 +520,7 @@ impl Animator {
             *stroke = (*stroke + dt).min(KEYSTROKE);
         }
         self.t += dt;
-        self.swung += dt;
+        self.swung = (self.swung + dt).min(1.0);
         if self.held && self.act.is_paw() {
             self.t = self.t.min(HELD);
         }

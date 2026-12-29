@@ -232,13 +232,6 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat
         clip[3] = clip[3].max(y + r);
     }
     let desk = if cat.desk > 0.02 { cat.desk } else { 0.0 };
-    if desk > 0.0 {
-        // Khớp với cỡ bàn phím trong cat.hlsl, thêm chỗ cho bóng.
-        for (x, y) in [(-13.0, -27.0), (-13.0, 27.0), (13.0, -27.0), (13.0, 27.0)] {
-            let (x, y) = on_screen(V3(DESK + x, y, 0.0));
-            clip = [clip[0].min(x), clip[1].min(y), clip[2].max(x), clip[3].max(y + 10.0)];
-        }
-    }
     let mode = cat.eyes();
     let top = on_screen(place(p, p.head));
     let stars = cat.act() == Act::Fall;
@@ -287,6 +280,13 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat
     let sparks = sparks(cat);
     let charms = if stars { dizzy_stars(cat.t, top, scale / SUPER as f32) } else { cat.hearts.map(|h| heart(h, (width as f32 / scale / 2.0, height as f32 / scale / 2.0))) };
     let mut draw_box = clip;
+    if desk > 0.0 {
+        // Khớp với cỡ bàn phím trong cat.hlsl, thêm chỗ cho bóng; không nới clip của mèo.
+        for (x, y) in [(-13.0, -27.0), (-13.0, 27.0), (13.0, -27.0), (13.0, 27.0)] {
+            let (x, y) = on_screen(V3(DESK + x, y, 0.0));
+            draw_box = [draw_box[0].min(x), draw_box[1].min(y), draw_box[2].max(x), draw_box[3].max(y + 10.0)];
+        }
+    }
     let mut include = |x: f32, y: f32, r: f32| {
         draw_box[0] = draw_box[0].min(x - r);
         draw_box[1] = draw_box[1].min(y - r);

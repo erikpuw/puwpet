@@ -120,6 +120,7 @@ fn run() -> Result<()> {
 
         let timer = CreateWaitableTimerExW(None, None, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS.0)?;
         let (mut last, mut next) = (Instant::now(), Instant::now());
+        let mut next_housekeep = Instant::now();
         let mut away = false;
         let mut was_asleep = false;
         // Lần chạm máy gần nhất, và từ đó tới nay chuột có động đậy không.
@@ -150,14 +151,18 @@ fn run() -> Result<()> {
                 continue;
             }
             // Nhường trọn màn hình và con trỏ cho game: trả con trỏ gốc một lần rồi không đụng tới nữa.
-            if fullscreen::active() != away {
-                away = !away;
-                if away {
-                    dot.set(Look::Arrow)?;
-                    stage.trim();
+            let housekeep = now >= next_housekeep;
+            if housekeep {
+                next_housekeep = now + Duration::from_millis(250);
+                if fullscreen::active() != away {
+                    away = !away;
+                    if away {
+                        dot.set(Look::Arrow)?;
+                        stage.trim();
+                    }
+                    listen_to_mouse((!away).then_some(window))?;
+                    let _ = ShowWindow(window, if away { SW_HIDE } else { SW_SHOWNOACTIVATE });
                 }
-                listen_to_mouse((!away).then_some(window))?;
-                let _ = ShowWindow(window, if away { SW_HIDE } else { SW_SHOWNOACTIVATE });
             }
             if away {
                 next = now + Duration::from_millis(250);
@@ -212,7 +217,9 @@ fn run() -> Result<()> {
                     false
                 }
             };
-            stay_on_top(window);
+            if housekeep {
+                stay_on_top(window);
+            }
             // Chấm tự vẽ đã lên hình thì mới giấu con trỏ.
             if under_paw.is_some() && shown {
                 dot.set(Look::UnderPaw)?;
@@ -225,6 +232,8 @@ fn run() -> Result<()> {
             was_asleep = asleep;
             let pause = if asleep {
                 100_000
+            } else if cat.anim.act() == Act::Type {
+                33_300
             } else if cat.resting() {
                 // Đuôi đang lắc thì vẽ dày hơn cho mượt.
                 if cat.anim.dog || cat.anim.act() == Act::Idle { 33_300 } else { 50_000 }

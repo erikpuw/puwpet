@@ -22,7 +22,7 @@ const ROOM: (f32, f32) = (190.0, 178.0);
 /// Chờ khung trước lên màn hình lâu nhất chừng này mili giây, quá thì để lượt sau vẽ.
 const PATIENCE: u32 = 8;
 /// Chờ bộ vẽ gọn lâu nhất chừng này, quá thì cho con thú hiện trước bằng bộ vẽ nhanh.
-const HEAD_START: Duration = Duration::from_millis(400);
+const HEAD_START: Duration = Duration::from_millis(2500);
 
 pub struct Stage {
     window: HWND,
@@ -116,7 +116,10 @@ impl Stage {
                     self.draw(cat, chosen, dot)?;
                     self.hang()?;
                     // Bỏ bộ cũ phải chờ card dịch nốt, có khi mấy giây, nên không làm ở đây.
-                    std::thread::spawn(move || drop(quick));
+                    std::thread::spawn(move || {
+                        drop(quick);
+                        crate::render::clear_ram();
+                    });
                     return Ok(true);
                 }
                 Some(Err(TryRecvError::Disconnected)) => self.lean = None,

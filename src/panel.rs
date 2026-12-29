@@ -161,6 +161,7 @@ unsafe fn run() -> Result<()> {
         }
     }
     PANEL.with_borrow_mut(|p| *p = None);
+    crate::render::clear_ram();
     Ok(())
 }
 
@@ -251,7 +252,10 @@ impl Panel {
     /// Vẽ sẵn hình xem trước của mọi con theo kiểu tô đang chọn, xong thì bỏ bộ vẽ tạm.
     unsafe fn draw_pictures(&mut self) -> Result<()> {
         let mut renderer = Renderer::new()?;
-        self.pictures = Pet::ALL.into_iter().map(|pet| self.picture(&mut renderer, pet)).collect::<Result<_>>()?;
+        let pictures = Pet::ALL.into_iter().map(|pet| self.picture(&mut renderer, pet)).collect::<Result<_>>()?;
+        drop(renderer);
+        crate::render::clear_ram();
+        self.pictures = pictures;
         Ok(())
     }
 

@@ -168,7 +168,7 @@ float core(float3 p) {
     h = smin(h > 24 ? h - 11 : smax(face_at(v, h), -ear_hole(e), 1.8), e.x, 2.4);
     if (D.w > 0) d = d > 17 ? d - 5 : smin(d, chest_fur(p), 1.6);
     d = smin(d, h, D.w > 0 ? 3 : 6);
-    if (F.w > 0) {
+    if (F.w > 0 && h < 24) {
         // Hàm và lưỡi ghép sau cùng: hòa chung với cổ thì phồng thành nọng, hòa với lông thì lưỡi lem viền.
         float3 m = at_mouth(v);
         d = smax(smin(d, jaw(m), D.w > 0 ? 4 : 1.6), -hollow(m), .8);
@@ -333,63 +333,107 @@ float3 local(float3 v) { return float3(v.x * face.x + v.y * face.y, -v.x * face.
 // Bóng trên đất nhòe sẵn nên bốn ô của một điểm ảnh dùng chung một lần tính.
 static float ground = -1;
 // Vẽ thân; depth là độ sâu chạm da, rất xa nếu không chạm.
+// Gộp raymarch, bóng và normal/ao dùng chung một chỗ gọi map() để thu gọn mã vẽ trên iGPU.
 float4 body(float3 ro, float3 dir, out float depth) {
     float near = clamp(.12 / view.z, .02, .1), dm = 1e3, tm = 20;
     float3 oc = ro - hull.xyz;
     float hb = dot(oc, dir), disc = hb * hb - (dot(oc, oc) - hull.w * hull.w);
+    float t = 20.0, t_end = -1.0;
     if (disc > 0) {
-        float sd = sqrt(disc);
-        float t = 20.0, t_end = min(155.0, -hb + sd);
-        [loop] for (int i = 0; i < 128 && t <= t_end; i++) {
-            float d = map(ro + dir * t);
-            if (d < dm) { dm = d; tm = t; }
-            if (d < near) break;
-            t += d * .96;
-        }
+        t_end = min(155.0, -hb + sqrt(disc));
     }
-    depth = dm <= near ? tm : 1e3;
-    float cov = dm <= near ? 1 : saturate(.75 - dm * view.z);
-    float shadow = 0;
+    int stage = t <= t_end ? 0 : 1;
+    int step = 0;
+    float cov = 0, shadow = 0, cast = 0;
     float3 g = ro + dir * (-ro.z / dir.z);
-    if (cov < 1 && dot(g, local(float3(0, 1, 0))) < H.w) {
-        if (ground < 0) {
-            // Bóng ngả nhẹ sang phải: đi từ mặt đất về phía đèn, càng cao càng nhòe.
-            float3 lean = local(float3(-.5, -.1, 1));
-            float cast = 0, highest = 34 + clip_box.w / CP;
-            [loop] for (int j = -1; j < 18 && cast < .98; j++) {
-                float h = 2 + (highest - 2) * j / 18;
-                float3 q = j < 0 ? float3(g.xy, 4) : g + lean * h;
-                float d = map(q);
-                if (j < 0) {
-                    shadow = .3 * ss(9, -6, d);
+    bool need_shadow = dot(g, local(float3(0, 1, 0))) < H.w;
+    float3 lean = local(float3(-.5, -.1, 1));
+    float highest = 34 + clip_box.w / CP;
+    float3 p = 0, n = 0;
+    float ao = 0;
+    depth = 1e3;
+
+    if (stage == 1) {
+        if (!need_shadow) return float4(0, 0, 0, 0);
+        if (ground >= 0) return float4(0, 0, 0, ground);
+        step = -1;
+    }
+
+    [loop] for (int iter = 0; iter < 160; iter++) {
+        float3 q, e = 0;
+        if (stage == 0) {
+            q = ro + dir * t;
+        } else if (stage == 1) {
+            float h = 2 + (highest - 2) * step / 18;
+            q = step < 0 ? float3(g.xy, 4) : g + lean * h;
+        } else {
+            e = .5773 * (2 * float3((((step + 3) >> 1) & 1), ((step >> 1) & 1), (step & 1)) - 1);
+            q = step < 4 ? p + e * .24 : (step == 4 ? p + n * 6 : p + n * 2.2);
+        }
+
+        float d = map(q);
+
+        if (stage == 0) {
+            if (d < dm) { dm = d; tm = t; }
+            step++;
+            if (d < near || step >= 128) {
+                t = t_end + 1;
+            } else {
+                t += d * .96;
+            }
+            if (t > t_end) {
+                depth = dm <= near ? tm : 1e3;
+                cov = dm <= near ? 1 : saturate(.75 - dm * view.z);
+                if (cov < 1 && need_shadow) {
+                    if (ground >= 0) {
+                        shadow = ground;
+                        if (cov <= 0) return float4(0, 0, 0, shadow);
+                        p = ro + dir * tm;
+                        stage = 2;
+                        step = 0;
+                    } else {
+                        stage = 1;
+                        step = -1;
+                    }
                 } else {
-                    float soft = 3 + h * .09;
-                    cast = max(cast, ss(soft, -soft, d));
+                    if (cov <= 0) return float4(0, 0, 0, 0);
+                    p = ro + dir * tm;
+                    stage = 2;
+                    step = 0;
                 }
             }
-            float x = dot(g, local(float3(1, 0, 0)));
-            shadow = max(shadow, .2 * cast * ss(73, 58, x));
-            ground = shadow;
-        }
-        shadow = ground;
-    }
-    if (cov <= 0) return float4(0, 0, 0, shadow);
-
-    float3 p = ro + dir * tm, n = 0;
-    float ao = 0;
-    [loop] for (int i = 0; i < 6; i++) {
-        float3 e = .5773 * (2 * float3((((i + 3) >> 1) & 1), ((i >> 1) & 1), (i & 1)) - 1);
-        float3 q = i < 4 ? p + e * .24 : (i == 4 ? p + n * 6 : p + n * 2.2);
-        float d = map(q);
-        if (i < 4) {
-            n += e * d;
-            if (i == 3) n = normalize(n);
-        } else if (i == 4) {
-            ao += saturate(d / 6) * .55;
+        } else if (stage == 1) {
+            if (step < 0) {
+                shadow = .3 * ss(9, -6, d);
+            } else {
+                float h = 2 + (highest - 2) * step / 18;
+                float soft = 3 + h * .09;
+                cast = max(cast, ss(soft, -soft, d));
+            }
+            step++;
+            if (step >= 18 || cast >= .98) {
+                float x = dot(g, local(float3(1, 0, 0)));
+                shadow = max(shadow, .2 * cast * ss(73, 58, x));
+                ground = shadow;
+                if (cov <= 0) return float4(0, 0, 0, shadow);
+                p = ro + dir * tm;
+                stage = 2;
+                step = 0;
+            }
         } else {
-            ao += saturate(d / 2.2) * .45;
+            if (step < 4) {
+                n += e * d;
+                if (step == 3) n = normalize(n);
+            } else if (step == 4) {
+                ao += saturate(d / 6) * .55;
+            } else {
+                ao += saturate(d / 2.2) * .45;
+                break;
+            }
+            step++;
         }
     }
+
     float3 key = normalize(local(KEY));
     float3 col = paint(p, n);
     float nk = dot(n, key), sky = n.z * .5 + .5, rim = pow(saturate(1 + dot(n, dir)), 3);
@@ -517,6 +561,12 @@ float4 keyboard(float4 pixel, float3 ro, float3 dir, float depth) {
     sincos(.32, s, c);
     float3 x = float3(c, 0, -s), z = float3(s, 0, c), q = (ro - float3(desk.y, 0, 4.3 * desk.x)) / desk.x;
     float3 o = float3(dot(q, x), q.y, dot(q, z)), v = float3(dot(dir, x), dir.y, dot(dir, z));
+    float3 kbox = KEYBOARD + .15;
+    float3 inv_v = 1.0 / (abs(v) < 1e-6 ? (v < 0 ? -1e-6 : 1e-6) : v);
+    float3 t0 = (-kbox - o) * inv_v, t1 = (kbox - o) * inv_v;
+    float t_near = max(max(min(t0.x, t1.x), min(t0.y, t1.y)), min(t0.z, t1.z));
+    float t_far = min(min(max(t0.x, t1.x), max(t0.y, t1.y)), max(t0.z, t1.z));
+    if (t_far < max(t_near, 0.0) || (pixel.a >= 0.999 && t_near * desk.x >= depth)) return pixel;
     float t = max(-dot(o, v) - 20, 0), d = 1;
     [loop] for (int i = 0; i < 24 && d > .02 && t < 200; i++) {
         d = keyboard_at(o + v * t);
@@ -551,10 +601,12 @@ float4 keyboard(float4 pixel, float3 ro, float3 dir, float depth) {
 
 // Râu mảnh hơn một điểm ảnh nên vẽ thẳng lên hình, chỉ so độ sâu để đầu che được râu phía sau.
 float4 pet(float2 uv) {
-    if (any(uv < clip_box.xy) || any(uv > clip_box.zw)) return 0;
+    bool in_cat = all(uv >= clip_box.xy) && all(uv <= clip_box.zw);
+    if (!in_cat && desk.x <= 0) return 0;
     float3 mid = float3(0, 0, 34), dir = local(float3(0, CP, -SP)), right = local(float3(1, 0, 0)), top = local(float3(0, SP, CP));
-    float depth, a = 0;
     float3 ro = mid + right * uv.x + top * uv.y - dir * 80;
+    if (!in_cat) return keyboard(0, ro, dir, 1e3);
+    float depth, a = 0;
     float4 pixel = body(ro, dir, depth);
     pixel = eyes(pixel, ro, dir, depth);
     if (Base.w > 3.5) pixel = snout_beads(pixel, ro, dir, depth);

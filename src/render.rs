@@ -9,6 +9,7 @@ use windows::Win32::Graphics::Direct3D::*;
 use windows::Win32::Graphics::Direct3D11::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::Win32::Graphics::Dxgi::IDXGIDevice3;
+use windows::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
 
 /// `ps` trong cat.hlsl chia mỗi điểm ảnh thành 2x2 ô cho mép và mắt không bị răng cưa.
 pub(crate) const SUPER: u32 = 2;
@@ -49,6 +50,7 @@ impl Renderer {
         // Có vẽ thì card mới dịch.
         renderer.draw(&Animator::new(0.0), Pet::Siamese, 16, 16, false, &mut [0; 16 * 16 * 4])?;
         renderer.target = None;
+        renderer.trim();
         LEAN_READY.store(true, Ordering::Relaxed);
         Ok(renderer)
     }
@@ -142,7 +144,7 @@ impl Renderer {
         unsafe { self.context.ClearState() };
     }
 
-    /// Trả bộ nhớ tạm mà driver card đồ họa còn giữ.
+    /// Trả bộ nhớ tạm mà driver card đồ họa còn giữ, rồi xả working set về Windows.
     pub(crate) fn trim(&self) {
         unsafe {
             self.context.ClearState();
@@ -151,6 +153,7 @@ impl Renderer {
                 dxgi.Trim();
             }
         }
+        clear_ram();
     }
 
     /// Vẽ con thú lên `view`, nền trong suốt.
@@ -201,4 +204,9 @@ impl Drop for Renderer {
     fn drop(&mut self) {
         self.trim();
     }
+}
+
+/// Nhờ Windows thu hồi ngay phần RAM không còn dùng (ví dụ sau khi dịch shader xong).
+pub(crate) fn clear_ram() {
+    let _ = unsafe { SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX) };
 }
