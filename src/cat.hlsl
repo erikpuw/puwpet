@@ -702,15 +702,14 @@ float4 shade(float2 at) {
     return pixel;
 }
 
-// Khử răng cưa: mỗi điểm ảnh chia bốn ô. Hai ô chéo nhau gần giống nhau thì khỏi tính hai ô còn lại.
+// Khử răng cưa: mỗi điểm ảnh chia bốn ô. Nếu giống các điểm xung quanh thì chỉ tính một ô.
 float4 ps(float4 at : SV_Position) : SV_Target {
     static const float2 spot[4] = { float2(-.5, -.5), float2(.5, .5), float2(.5, -.5), float2(-.5, .5) };
-    float4 sum = 0, first = 0;
+    float4 sum = 0;
     [loop] for (int i = 0; i < 4; i++) {
         float4 one = shade(at.xy * 2 + spot[i]);
         sum += one;
-        if (i == 0) first = one;
-        else if (i == 1 && all(abs(one - first) < .03)) return sum * .5;
+        if (i == 0 && all(fwidth(one) < .03)) return one;
     }
     return sum * .25;
 }
