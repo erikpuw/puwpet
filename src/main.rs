@@ -293,16 +293,28 @@ unsafe fn scale_at(point: POINT) -> f32 {
     settings::current().size.scale() * x as f32 / 96.0
 }
 
+/// Bỏ qua tooltip, bóng đổ và menu bật tạm để khỏi tranh Z-order làm chúng chớp liên tục.
+fn is_transient_popup(name: &[u16]) -> bool {
+    const IGNORED: [&str; 4] = ["tooltips_class32", "SysShadow", "#32768", "Xaml_WindowedPopupClass"];
+    IGNORED.iter().any(|target| {
+        name.len() == target.len() && name.iter().zip(target.bytes()).all(|(&u, b)| u < 128 && (u as u8).eq_ignore_ascii_case(&b))
+    })
+}
+
 /// Cửa sổ nào mở sau hay tự nâng lên mà đè con thú thì đưa con thú trở lại trên cùng.
 /// Menu Start và các bảng của Windows ở lớp cao hơn, chỉ bản đã ký mới lên trên được.
 unsafe fn stay_on_top(window: HWND) {
     let (mut pet, mut place, mut shared) = (RECT::default(), RECT::default(), RECT::default());
+    let mut name = [0u16; 64];
     let _ = GetWindowRect(window, &mut pet);
     let mut above = GetWindow(window, GW_HWNDPREV);
     while let Ok(other) = above {
         if IsWindowVisible(other).as_bool() && GetWindowRect(other, &mut place).is_ok() && IntersectRect(&mut shared, &place, &pet).as_bool() {
-            let _ = SetWindowPos(window, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-            return;
+            let len = GetClassNameW(other, &mut name) as usize;
+            if !is_transient_popup(&name[..len]) {
+                let _ = SetWindowPos(window, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                return;
+            }
         }
         above = GetWindow(other, GW_HWNDPREV);
     }
