@@ -369,7 +369,7 @@ float3 paint(float3 p, float3 n) {
         float pads = smin(mp.x, mp.y, Base.w > 3.5 ? .48 : .38);
         float lip_seam = ss(Base.w > 3.5 ? .95 : .78, 0, abs(pads - mp.z)) * ss(1.3, -.2, max(pads, mp.z));
         float mid_seam = ss(Base.w > 3.5 ? 1.15 : .92, 0, abs(mp.x - mp.y)) * ss(1.4, -.2, max(mp.x, mp.y)) * ss(snout.x * 20 - snout.z * 12, snout.x * 20 - snout.z * 22, v.z) * ss(-.5, 1.2, mp.z - pads);
-        float crease = max(lip_seam, mid_seam) * shut;
+        float crease = max(lip_seam * shut, mid_seam);
         float3 mouth_col = min(Line.rgb, col * .26);
         col = lerp(col, mouth_col, crease * .90);
         // Mũi nút 3D: dùng chênh lệch SDF để mép mũi sắc nét chống răng cưa.
