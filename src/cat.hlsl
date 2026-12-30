@@ -96,10 +96,10 @@ float cheek_fur(float3 v) {
     d = min(d, tuft(v, float3(3, 13.5, -7), float3(2, 24, -14.5), 6, .7));
     return min(d, tuft(v, float3(5, 9.5, -10), float3(6, 16.5, -20), 6, .7));
 }
-// Đệm chân mày mềm ôm sát trán cho chó (Corgi & Husky).
+// Đệm chân mày hạt đậu nhỏ, mềm, ôm sát trán cho chó (Corgi & Husky).
 float brow_sdf(float3 v) {
     v.y = abs(v.y);
-    return tuft(v, float3(15.3, 5.8, 8.6), float3(13.2, 10.2, 7.6), 1.45, 1.35);
+    return tuft(v, float3(14.5, 6.9, 9.1), float3(13.6, 8.9, 8.6), .95, .85);
 }
 // Yếm lông trước ngực, xếp lớp như ngói.
 float chest_fur(float3 p) {
@@ -204,7 +204,7 @@ float face_at(float3 v, float sk) {
     // Chó có chùm lông má và đệm chân mày mềm.
     if (D.w > 0) {
         d = smin(d, cheek_fur(v), 2);
-        d = smin(d, brow_sdf(v), 1.15);
+        d = smin(d, brow_sdf(v), 1.4);
     }
     // Mũi nút 3D cho cả mèo và chó.
     d = smin(d, nose_sdf(v), Base.w > 3.5 ? .65 : .5);
@@ -357,8 +357,9 @@ float3 paint(float3 p, float3 n) {
     }
     col = lerp(lerp(lerp(col, Mark.rgb, m), Second.rgb, dark), Toes.rgb, groove * .75);
     if (kind == 4) {
-        float brow = ss(1.1, -.2, brow_sdf(v)) * ss(.2, .45, f) * hd;
-        col = lerp(col, lerp(Base.rgb, Mark.rgb, .72), brow * .88);
+        float brow = ss(.75, -.25, brow_sdf(v)) * ss(.2, .45, f) * hd;
+        float3 brow_col = lerp(Base.rgb, Mark.rgb, Base.r > .2 ? .24 : .50);
+        col = lerp(col, brow_col, brow * .85);
     }
     // Lòng tai hồng, chừa mép vành và chót tai cho lông; phần hộp sọ lọt trong lòng tai cũng hồng rồi lẫn dần vào trán.
     float ef = ear_fur(v);
