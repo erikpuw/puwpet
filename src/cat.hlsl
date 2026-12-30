@@ -156,38 +156,32 @@ float nose_sdf(float3 v) {
     float3 s = float3(q.x / size.x, (q.y * taper) / size.y, (q.z - arch * size.z) / size.z);
     return (length(s) - 1.0) * min(size.x, min(size.y, size.z));
 }
-// Viền môi chó: hai vòng nông, khóe miệng cong lên thành nụ cười tươi.
-float lip(float l) { l = abs(l); return snout.w + 1.0 * l * l - .058 * sin(3.1416 * min(l / .31, 1)); }
-// Khoảng cách 2D tới nét cười trên mặt (tính theo đơn vị head l, u) để khắc rãnh 3D nhẹ và tô màu đồng bộ.
-float smile_dist(float l, float u) {
+// Khoảng cách SDF tới 3 cục đất sét tạo mõm & miệng: (đệm trái, đệm phải, cằm dưới).
+float3 muzzle_parts(float3 v) {
     if (Base.w > 3.5) {
-        return abs(u - lip(l));
+        float pl = length((v - float3(Pad.x - .3, 3.35, Pad.z - .5)) * float3(1.02, .86, 1.10)) - 4.55;
+        float pr = length((v - float3(Pad.x - .3, -3.35, Pad.z - .5)) * float3(1.02, .86, 1.10)) - 4.55;
+        float chin = length((v - float3(Pad.x - 1.5 - 1.2 * F.w, 0, Pad.z - 3.6 - 2.6 * F.w)) * float3(1.05, .78, 1.18)) - 3.85;
+        return float3(pl, pr, chin);
     }
-    float my = u - snout.w;
-    return abs(length(float2(abs(l) - .095, my - .032)) - .098);
+    float pl = length((v - float3(Pad.x + .6, 2.85, Pad.z + .4)) * float3(1.06, .90, 1.08)) - 3.85;
+    float pr = length((v - float3(Pad.x + .6, -2.85, Pad.z + .4)) * float3(1.06, .90, 1.08)) - 3.85;
+    float chin = length((v - float3(Pad.x - .5 - 1.2 * F.w, 0, Pad.z - 2.9 - 2.4 * F.w)) * float3(1.08, .85, 1.15)) - 3.15;
+    return float3(pl, pr, chin);
 }
-// Mõm chó thuôn bầu từ giữa hai mắt ra chót mũi với cặp má phúng phính;
-// mõm mèo là cặp đệm râu tròn (:3) tách nhẹ bằng rãnh nhân trung mềm, kèm cằm nhỏ và sống mũi.
+// Mõm đắp từ 3 cục tròn tách khe thật (2 đệm râu trên + 1 cằm tròn dưới), nối sống mũi êm phía trên.
 float muzzle(float3 v) {
-    float3 pad_l = float3(Pad.x, Pad.y, Pad.z);
-    float3 pad_r = float3(Pad.x, -Pad.y, Pad.z);
+    float3 mp = muzzle_parts(v);
+    float pads = smin(mp.x, mp.y, Base.w > 3.5 ? .85 : .65);
+    float balls = smin(pads, mp.z, Base.w > 3.5 ? .65 : .55);
     if (Base.w > 3.5) {
-        float3 a = float3(11.0, 0, -5.8), ba = float3(Pad.x, 0, Pad.z + .5) - a;
+        float3 a = float3(11.0, 0, -5.8), ba = float3(Pad.x - .4, 0, Pad.z + .8) - a;
         float h = saturate(dot(v - a, ba) / dot(ba, ba));
-        float bridge = length(v - a - ba * h) - lerp(8.0, 5.1, h);
-        float pl = length((v - float3(Pad.x - .8, Pad.y, Pad.z - 1.2)) * float3(1.06, .92, 1.08)) - Pad.w * .88;
-        float pr = length((v - float3(Pad.x - .8, -Pad.y, Pad.z - 1.2)) * float3(1.06, .92, 1.08)) - Pad.w * .88;
-        float pads = smin(pl, pr, 2.4);
-        float chin = length(v - float3(Pad.x - 2.0, 0, Pad.z - 3.6)) - 3.8;
-        return smin(smin(bridge, pads, 2.4), chin, 2.2);
+        float bridge = length(v - a - ba * h) - lerp(7.8, 4.9, h);
+        return smin(balls, bridge, 2.4);
     }
-    float3 sc = float3(1.12, .86, 1.06);
-    float pl = length((v - pad_l) * sc) - Pad.w;
-    float pr = length((v - pad_r) * sc) - Pad.w;
-    float pads = smin(pl, pr, 1.9);
-    float chin = length(v - float3(Pad.x - 1.2, 0, Pad.z - 2.6)) - 3.3;
-    float bridge = tuft(v, float3(13.6, 0, -1.2), float3(Pad.x + 2.6, 0, Pad.z + 2.8), 3.6, 2.2);
-    return smin(smin(pads, chin, 2.2), bridge, 3.0);
+    float bridge = tuft(v, float3(13.6, 0, -1.2), float3(Pad.x + 2.4, 0, Pad.z + 2.8), 3.6, 2.2);
+    return smin(balls, bridge, 2.4);
 }
 // Hốc mắt khoét thẳng ra theo hướng nhìn, để mõm và sống mũi không lấn lên mắt.
 float socket(float3 v) {
@@ -208,19 +202,6 @@ float face_at(float3 v, float sk) {
     }
     // Mũi nút 3D cho cả mèo và chó.
     d = smin(d, nose_sdf(v), Base.w > 3.5 ? .65 : .5);
-    // Khắc rãnh cười 3D rất nhẹ để ánh sáng và AO tự nổi khối môi cười đất sét polymer.
-    float shut = ss(.3, .05, F.w);
-    if (shut > 0 && v.x > Pad.x - 1.5) {
-        float l = v.y / 20, u = v.z / 20;
-        float sd = smile_dist(l, u);
-        float max_l = Base.w > 3.5 ? .34 : .21;
-        float max_u = Base.w > 3.5 ? snout.w + .09 : snout.w + .045;
-        float mask = ss(max_l + .04, max_l - .02, abs(l)) * ss(max_u + .03, max_u - .02, u);
-        // Rãnh nhân trung nhẹ từ đáy mũi xuống tâm miệng.
-        float ph = length(float2(l, max(0, max(snout.w - u, u - (snout.x - snout.z * .8)))));
-        float groove = (1 - ss(.008, .036, min(sd, ph))) * mask * ss(Pad.x - 1.5, Pad.x + 1.5, v.x);
-        d += groove * (Base.w > 3.5 ? .32 : .24) * shut;
-    }
     if (Gaze.z > 0) d = smax(d, -socket(v), .5);
     return d;
 }
@@ -369,22 +350,19 @@ float3 paint(float3 p, float3 n) {
     col = lerp(col, ef_col, on_ef);
 
     if (hd > .4 && f > .1) {
-        float px = aa / 20 * 1.4;
-        // Miệng há thì mép miệng thay cho nét môi vẽ trên da.
-        float my = u - snout.w, shut = ss(.3, .05, F.w);
-        // Rãnh nhân trung mảnh nối mượt từ đáy mũi xuống tâm miệng.
-        float mouth = (1 - ss(.007, .007 + px * 1.4, abs(l))) * ss(snout.x - snout.z * .85 + .008, snout.x - snout.z * .85 - .004, u) * ss(snout.w - .008, snout.w + .01, u);
-        if (Base.w > 3.5) {
-            mouth = max(mouth, (1 - ss(.011, .011 + px * 1.5, smile_dist(l, u))) * ss(.34, .30, abs(l)) * shut);
-        } else {
+        if (Base.w <= 3.5) {
             // Cặp đệm mõm sáng nhẹ để nổi khối phúng phính.
             col *= 1 + .18 * ss(1, .2, length(float2(l / .44, (u + .4) / .3)));
-            float arc = smile_dist(l, u);
-            mouth = max(mouth, (1 - ss(.009, .009 + px * 1.4, arc)) * ss(.21, .17, abs(l)) * ss(.045, .005, my) * shut);
         }
-        // Màu rãnh miệng luôn tối hơn da xung quanh (tránh nét phấn sáng trên mèo đen).
-        float3 mouth_col = min(Line.rgb, col * .28);
-        col = lerp(col, mouth_col, mouth * .88);
+        // Làm tối nhẹ ngay đúng khe tiếp xúc 3D giữa 3 cục đất sét (2 đệm trên + 1 cằm dưới).
+        float shut = ss(.3, .05, F.w);
+        float3 mp = muzzle_parts(v);
+        float pads = smin(mp.x, mp.y, Base.w > 3.5 ? .85 : .65);
+        float lip_seam = ss(Base.w > 3.5 ? .95 : .78, 0, abs(pads - mp.z)) * ss(1.3, -.2, max(pads, mp.z));
+        float mid_seam = ss(.65, 0, abs(mp.x - mp.y)) * ss(1.1, -.2, max(mp.x, mp.y)) * ss(snout.x * 20, snout.x * 20 - 1.4, v.z);
+        float crease = max(lip_seam, mid_seam) * shut;
+        float3 mouth_col = min(Line.rgb, col * .26);
+        col = lerp(col, mouth_col, crease * .78);
         // Mũi nút 3D: dùng chênh lệch SDF để mép mũi sắc nét chống răng cưa.
         float dn = nose_sdf(v), dm = muzzle(v);
         float on_nose = ss(aa * .8, -aa * .8, dn - dm - .15);
