@@ -111,8 +111,14 @@ float chest_fur(float3 p) {
 }
 // Vị trí so với giữa miệng, chỗ đầu mõm: ra trước, sang bên, lên trên.
 float3 at_mouth(float3 v) { return v - float3(Pad.x + Pad.w, 0, snout.w * 20); }
+// Khi chó lè lưỡi thở thì mở hàm rõ hơn để lộ khoang miệng tối phía trên lưỡi; lúc sủa giữ nguyên F.w.
+float pant_gape() {
+    float g = saturate(F.w);
+    float pant = saturate(L.w / 3.0) * saturate(g * 3.0);
+    return lerp(g, max(g, .76), pant);
+}
 // Môi dưới hạ xuống tới đâu.
-float low_lip() { return .3 - (Base.w > 3.5 ? 5.8 : 4.8) * F.w; }
+float low_lip() { return .3 - (Base.w > 3.5 ? 5.8 : 4.8) * pant_gape(); }
 // Hàm dưới thuôn về cằm, xoay quanh khớp ở phía sau: há càng to thì cằm càng hạ và lùi vào.
 float jaw(float3 m) {
     // Mõm mèo ngắn nên cằm nhỏ và gọn, dày lên là thành nọng.
@@ -124,18 +130,18 @@ float jaw(float3 m) {
 }
 // Khoang miệng khoét vào mõm, co giãn đồng bộ cả rộng lẫn cao để lúc mới hé không tạo vạch ngang.
 float hollow(float3 m) {
-    float g = saturate(F.w);
+    float g = pant_gape();
     bool dog = Base.w > 3.5;
     float curve = .045 * m.y * m.y - .32 * ss(2.2, 0, abs(m.y));
     m.z -= curve;
     float3 size = max(float3(5.4 * saturate(g * 2.5), (dog ? 4.2 : 2.95) * sqrt(g), (dog ? 2.6 : 2.3) * g), .05);
-    float top_off = dog ? -.75 : -.55;
+    float top_off = dog ? (L.w > 0 ? -.48 : -.75) : -.55;
     return (length((m - float3(-.7, 0, top_off - size.z)) / size) - 1) * min(size.y, size.z);
 }
 // Lưỡi chó: dải bầu tròn nằm trên hàm dưới, vắt qua môi rồi rủ xuống gọn gàng. Trả về khoảng cách và vị trí dọc lưỡi.
 float2 tongue(float3 m) {
     float lip = low_lip();
-    float2 a = float2(-6, lip + 1.5), b = float2(.2 - 1.8 * F.w, lip + .55), c = float2(-.1 - 1.8 * F.w, lip - .58 * L.w);
+    float2 a = float2(-6, lip + 1.05), b = float2(.2 - 1.8 * F.w, lip + .15), c = float2(-.1 - 1.8 * F.w, lip - .58 * L.w);
     float2 q = m.xz, ab = b - a, bc = c - b;
     float s = saturate(dot(q - a, ab) / dot(ab, ab)), t = saturate(dot(q - b, bc) / dot(bc, bc));
     // Chót lưỡi tròn bầu, giữa lưỡi hơi lõm.
