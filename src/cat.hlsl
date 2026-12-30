@@ -80,6 +80,15 @@ float tuft(float3 p, float3 a, float3 b, float wide, float end) {
     float h = saturate(dot(p - a, ba) / dot(ba, ba));
     return length(p - a - ba * h) - lerp(wide, end, h * h);
 }
+// Hai tép lông mềm mọc từ mép trong gốc lòng tai, vuốt chéo ra giữa lòng tai.
+float ear_fur(float3 v) {
+    float3 q = float3(v.x, abs(v.y), v.z) - Ear[0].xyz;
+    float3 up_e = Ear[1].xyz, open_e = Ear[2].xyz, side_e = normalize(cross(up_e, open_e));
+    float3 el = float3(dot(q, side_e), dot(q, up_e), dot(q, open_e));
+    float w = Ear[0].w, L = Ear[1].w;
+    float d = tuft(el, float3(-.62 * w, .36 * L, .14 * w), float3(.22 * w, .48 * L, .22 * w), 1.85, .42);
+    return min(d, tuft(el, float3(-.52 * w, .45 * L, .10 * w), float3(.10 * w, .63 * L, .16 * w), 1.65, .38));
+}
 // Ba chùm lông mỗi bên má, chĩa ra và chúc xuống. Hai bên soi gương nên chỉ tính một.
 float cheek_fur(float3 v) {
     v.y = abs(v.y);
@@ -216,6 +225,7 @@ float core(float3 p) {
     float h = skull(v);
     float4 e = ear(v);
     h = smin(h > 24 ? h - 11 : smax(face_at(v, h), -ear_hole(e), 1.8), e.x, 2.4);
+    if (h < 24) h = smin(h, ear_fur(v), 1.1);
     if (D.w > 0) d = d > 17 ? d - 5 : smin(d, chest_fur(p), 1.6);
     d = smin(d, h, D.w > 0 ? 3 : 6);
     if (F.w > 0 && h < 24) {
@@ -339,7 +349,11 @@ float3 paint(float3 p, float3 n) {
     }
     col = lerp(lerp(lerp(col, Mark.rgb, m), Second.rgb, dark), Toes.rgb, groove * .75);
     // Lòng tai hồng, chừa mép vành và chót tai cho lông; phần hộp sọ lọt trong lòng tai cũng hồng rồi lẫn dần vào trán.
-    col = lerp(col, Inner.rgb * 1.35, ss(-.1, -.6, e.z / Ear[2].w) * ss(.97, .75, e.y) * max(on_ear * ss(.4, -.4, e.w), ss(0, -1.6, e.w) * ss(0, .06, e.y)) * (1 - own));
+    float ef = ear_fur(v);
+    float on_ef = ss(aa * .9, -aa * .9, ef - min(e.x, face_skin)) * (1 - own);
+    col = lerp(col, Inner.rgb * 1.35, ss(-.1, -.6, e.z / Ear[2].w) * ss(.97, .75, e.y) * max(on_ear * ss(.4, -.4, e.w), ss(0, -1.6, e.w) * ss(0, .06, e.y)) * (1 - own) * (1 - on_ef));
+    float3 ef_col = kind == 0 ? Base.rgb : (kind == 1 ? Base.rgb * 1.28 : (kind == 2 ? Second.rgb : Mark.rgb));
+    col = lerp(col, ef_col, on_ef);
 
     if (hd > .4 && f > .1) {
         float px = aa / 20 * 1.4;
