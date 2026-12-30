@@ -13,7 +13,10 @@ use puwpet::words::Language;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use windows::Win32::Foundation::{D2DERR_RECREATE_TARGET, HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::Foundation::{
+    CloseHandle, D2DERR_RECREATE_TARGET, ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS, GetLastError,
+    HANDLE, HWND, LPARAM, LRESULT, RECT, WPARAM,
+};
 use windows::Win32::Graphics::Direct2D::Common::{
     D2D_RECT_F, D2D_SIZE_U, D2D1_ALPHA_MODE_IGNORE, D2D1_COLOR_F, D2D1_FIGURE_BEGIN_HOLLOW,
     D2D1_FIGURE_END_OPEN, D2D1_PIXEL_FORMAT,
@@ -40,6 +43,7 @@ use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, Ope
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Memory::{GlobalLock, GlobalUnlock};
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::HiDpi::{
     AdjustWindowRectExForDpi, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForWindow,
     GetSystemMetricsForDpi, SetProcessDpiAwarenessContext,
@@ -52,7 +56,41 @@ use windows_numerics::Vector2;
 const WM_MOUSELEAVE: u32 = 0x02A3;
 const WM_AUTO_RUN: u32 = WM_APP + 1;
 const WM_WORK_DONE: u32 = WM_APP + 2;
+const SETUP_MUTEX: PCWSTR = w!("Local\\puwpet.Setup");
+const SETUP_CLASS: PCWSTR = w!("PuwpetSetup");
 const WIN_W: f32 = 540.0;
+
+struct SetupLock(HANDLE);
+
+impl Drop for SetupLock {
+    fn drop(&mut self) {
+        if !self.0.is_invalid() {
+            unsafe {
+                let _ = CloseHandle(self.0);
+            }
+        }
+    }
+}
+
+thread_local! {
+    static SETUP_LOCK: RefCell<Option<SetupLock>> = const { RefCell::new(None) };
+}
+
+unsafe fn acquire_setup_lock(name: PCWSTR) -> windows::core::Result<Option<SetupLock>> {
+    match unsafe { CreateMutexW(None, true, name) } {
+        Ok(handle) => {
+            if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+                unsafe {
+                    let _ = CloseHandle(handle);
+                }
+                return Ok(None);
+            }
+            Ok(Some(SetupLock(handle)))
+        }
+        Err(err) if err.code() == ERROR_ACCESS_DENIED.to_hresult() => Ok(None),
+        Err(err) => Err(err),
+    }
+}
 
 const fn win_height(mode: Mode) -> f32 {
     match mode {
@@ -1271,20 +1309,28 @@ fn execute_primary_action(hwnd: HWND, action: PrimaryAction) {
                 let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
             }
         }
-        PrimaryAction::Elevate(args) => match relaunch_elevated(&args) {
-            Ok(()) => unsafe {
-                let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
-            },
-            Err(err) => {
-                APP.with(|a| {
-                    if let Ok(mut guard) = a.try_borrow_mut()
-                        && let Some(app) = guard.as_mut()
-                    {
-                        app.fail(err.to_string(), true);
+        PrimaryAction::Elevate(args) => {
+            SETUP_LOCK.with(|slot| {
+                slot.borrow_mut().take();
+            });
+            match relaunch_elevated(&args) {
+                Ok(()) => unsafe {
+                    let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+                },
+                Err(err) => {
+                    if let Ok(Some(lock)) = unsafe { acquire_setup_lock(SETUP_MUTEX) } {
+                        SETUP_LOCK.with(|slot| *slot.borrow_mut() = Some(lock));
                     }
-                });
+                    APP.with(|a| {
+                        if let Ok(mut guard) = a.try_borrow_mut()
+                            && let Some(app) = guard.as_mut()
+                        {
+                            app.fail(err.to_string(), true);
+                        }
+                    });
+                }
             }
-        },
+        }
         PrimaryAction::RunInstall(opts) => {
             let hwnd_raw = hwnd.0 as isize;
             std::thread::spawn(move || {
@@ -1540,6 +1586,9 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
                     remove_uninstaller(&app.install_dir);
                 }
             });
+            SETUP_LOCK.with(|slot| {
+                slot.borrow_mut().take();
+            });
             unsafe { PostQuitMessage(0) };
             LRESULT(0)
         }
@@ -1556,8 +1605,21 @@ fn main() {
     let win_h = win_height(cli.mode);
 
     unsafe {
+        match acquire_setup_lock(SETUP_MUTEX) {
+            Ok(Some(lock)) => {
+                SETUP_LOCK.with(|slot| *slot.borrow_mut() = Some(lock));
+            }
+            Ok(None) => {
+                if let Ok(existing) = FindWindowW(SETUP_CLASS, PCWSTR::null()) {
+                    let _ = ShowWindow(existing, SW_RESTORE);
+                    let _ = SetForegroundWindow(existing);
+                }
+                return;
+            }
+            Err(_) => return,
+        }
         let hinst = GetModuleHandleW(None).unwrap_or_default();
-        let class = w!("PuwpetSetup");
+        let class = SETUP_CLASS;
         let wc = WNDCLASSEXW {
             cbSize: size_of::<WNDCLASSEXW>() as u32,
             lpfnWndProc: Some(wndproc),
@@ -1730,6 +1792,26 @@ mod tests {
                 let args: Vec<String> = args.split(' ').map(String::from).collect();
                 assert!(CliArgs::parse_from(false, &args).language == language);
             }
+        }
+    }
+
+    #[test]
+    fn setup_lock_blocks_second_acquire_until_dropped() {
+        let name = HSTRING::from(format!("Local\\puwpet.SetupLockTest.{}", std::process::id()));
+        unsafe {
+            let first = acquire_setup_lock(PCWSTR(name.as_ptr()))
+                .expect("first lock should not fail")
+                .expect("first lock should acquire");
+            assert!(
+                acquire_setup_lock(PCWSTR(name.as_ptr()))
+                    .expect("second lock should not fail")
+                    .is_none()
+            );
+            drop(first);
+            let third = acquire_setup_lock(PCWSTR(name.as_ptr()))
+                .expect("third lock should not fail")
+                .expect("third lock should acquire after release");
+            drop(third);
         }
     }
 }

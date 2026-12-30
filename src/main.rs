@@ -52,19 +52,44 @@ fn main() {
     }
 }
 
+struct InstanceLock(HANDLE);
+
+impl Drop for InstanceLock {
+    fn drop(&mut self) {
+        if !self.0.is_invalid() {
+            unsafe {
+                let _ = CloseHandle(self.0);
+            }
+        }
+    }
+}
+
+unsafe fn acquire_instance_lock(name: PCWSTR) -> Result<Option<InstanceLock>> {
+    match CreateMutexW(None, true, name) {
+        Ok(handle) => {
+            if GetLastError() == ERROR_ALREADY_EXISTS {
+                let _ = CloseHandle(handle);
+                return Ok(None);
+            }
+            Ok(Some(InstanceLock(handle)))
+        }
+        Err(err) if err.code() == ERROR_ACCESS_DENIED.to_hresult() => Ok(None),
+        Err(err) => Err(err),
+    }
+}
+
 fn run() -> Result<()> {
     unsafe {
-        // Chỉ cho một con mèo chạy.
-        let _only = CreateMutexW(None, true, w!("Local\\puwpet"))?;
-        if GetLastError() == ERROR_ALREADY_EXISTS {
+        // Chỉ cho một con mèo chạy (kể cả khác quyền Admin / Thường).
+        let Some(_only) = acquire_instance_lock(w!("Local\\puwpet"))? else {
             if let Ok(running) = FindWindowW(w!("puwpet"), w!("puwpet")) {
                 let mut process = 0;
                 GetWindowThreadProcessId(running, Some(&mut process));
                 let _ = AllowSetForegroundWindow(process);
-                PostMessageW(Some(running), OPEN_SETTINGS, WPARAM(0), LPARAM(0))?;
+                let _ = PostMessageW(Some(running), OPEN_SETTINGS, WPARAM(0), LPARAM(0));
             }
             return Ok(());
-        }
+        };
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)?;
         run_at_full_speed();
         settings::load();
@@ -109,7 +134,7 @@ fn run() -> Result<()> {
             i.taskbar = RegisterWindowMessageW(w!("TaskbarCreated"));
         });
         // Bản đã ký chạy ở lớp trên cả menu Start; ở đó Windows chặn tin nhắn từ chương trình thường nên phải xin nhận.
-        for message in [INPUT.with_borrow(|i| i.taskbar), WM_SETTINGCHANGE] {
+        for message in [INPUT.with_borrow(|i| i.taskbar), WM_SETTINGCHANGE, OPEN_SETTINGS] {
             let _ = ChangeWindowMessageFilterEx(window, message, MSGFLT_ALLOW, None);
         }
         add_tray(window, icon);
@@ -451,4 +476,29 @@ unsafe fn read_raw(handle: HRAWINPUT) {
             i.wheel += buttons.usButtonData as i16 as f32 / WHEEL_DELTA as f32;
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn instance_lock_blocks_second_acquire_until_dropped() {
+        let name = HSTRING::from(format!("Local\\puwpet.LockTest.{}", std::process::id()));
+        unsafe {
+            let first = acquire_instance_lock(PCWSTR(name.as_ptr()))
+                .expect("first lock should not fail")
+                .expect("first lock should acquire");
+            assert!(
+                acquire_instance_lock(PCWSTR(name.as_ptr()))
+                    .expect("second lock should not fail")
+                    .is_none()
+            );
+            drop(first);
+            let third = acquire_instance_lock(PCWSTR(name.as_ptr()))
+                .expect("third lock should not fail")
+                .expect("third lock should acquire after release");
+            drop(third);
+        }
+    }
 }
