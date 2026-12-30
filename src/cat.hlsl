@@ -96,6 +96,11 @@ float cheek_fur(float3 v) {
     d = min(d, tuft(v, float3(3, 13.5, -7), float3(2, 24, -14.5), 6, .7));
     return min(d, tuft(v, float3(5, 9.5, -10), float3(6, 16.5, -20), 6, .7));
 }
+// Đệm chân mày mềm ôm sát trán cho chó (Corgi & Husky).
+float brow_sdf(float3 v) {
+    v.y = abs(v.y);
+    return tuft(v, float3(15.3, 5.8, 8.6), float3(13.2, 10.2, 7.6), 1.45, 1.35);
+}
 // Yếm lông trước ngực, xếp lớp như ngói.
 float chest_fur(float3 p) {
     float3 q = p - B[3].xyz, v = float3(dot(q, cross(S.xyz, D.xyz)), abs(dot(q, S.xyz)), dot(q, D.xyz));
@@ -196,8 +201,11 @@ float face_at(float3 v, float sk) {
     // Mèo có trán tròn vồng ra trên mắt, rồi lõm nhẹ vào giữa hai mắt trước khi ra sống mũi.
     if (D.w <= 0) sk = smax(smin(sk, length(v - float3(3, 0, 5.4)) - 12.6, 3), 8 - length(v - float3(24.8, 0, -.6)), 4.5);
     float d = smin(sk, muzzle(v), U.w);
-    // Chó có chùm lông má.
-    if (D.w > 0) d = smin(d, cheek_fur(v), 2);
+    // Chó có chùm lông má và đệm chân mày mềm.
+    if (D.w > 0) {
+        d = smin(d, cheek_fur(v), 2);
+        d = smin(d, brow_sdf(v), 1.15);
+    }
     // Mũi nút 3D cho cả mèo và chó.
     d = smin(d, nose_sdf(v), Base.w > 3.5 ? .65 : .5);
     // Khắc rãnh cười 3D rất nhẹ để ánh sáng và AO tự nổi khối môi cười đất sét polymer.
@@ -348,6 +356,10 @@ float3 paint(float3 p, float3 n) {
         }
     }
     col = lerp(lerp(lerp(col, Mark.rgb, m), Second.rgb, dark), Toes.rgb, groove * .75);
+    if (kind == 4) {
+        float brow = ss(1.1, -.2, brow_sdf(v)) * ss(.2, .45, f) * hd;
+        col = lerp(col, lerp(Base.rgb, Mark.rgb, .72), brow * .88);
+    }
     // Lòng tai hồng, chừa mép vành và chót tai cho lông; phần hộp sọ lọt trong lòng tai cũng hồng rồi lẫn dần vào trán.
     float ef = ear_fur(v);
     float on_ef = ss(aa * .9, -aa * .9, ef - min(e.x, face_skin)) * (1 - own);
