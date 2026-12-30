@@ -122,12 +122,15 @@ float jaw(float3 m) {
     float h = saturate(dot(m - hinge, ba) / dot(ba, ba));
     return length(m - hinge - ba * h) - (dog ? lerp(5.5, 2.5, h) : lerp(3, 1.5, h));
 }
-// Khoang miệng khoét vào mõm, mép trên uốn theo vòm cười để giữ dáng cặp đệm mõm dễ thương.
+// Khoang miệng khoét vào mõm, co giãn đồng bộ cả rộng lẫn cao để lúc mới hé không tạo vạch ngang.
 float hollow(float3 m) {
-    float curve = .04 * m.y * m.y - .38 * ss(2.2, 0, abs(m.y));
+    float g = saturate(F.w);
+    bool dog = Base.w > 3.5;
+    float curve = .045 * m.y * m.y - .32 * ss(2.2, 0, abs(m.y));
     m.z -= curve;
-    float3 size = float3(5.6, Base.w > 3.5 ? 4.3 + .5 * F.w : 2.3 + 1.0 * F.w, .12 - low_lip() * .48);
-    return (length((m - float3(-.7, 0, -.15 - size.z)) / size) - 1) * min(size.y, size.z);
+    float3 size = max(float3(5.4 * saturate(g * 2.5), (dog ? 4.2 : 2.95) * sqrt(g), (dog ? 2.6 : 2.3) * g), .05);
+    float top_off = dog ? -.75 : -.55;
+    return (length((m - float3(-.7, 0, top_off - size.z)) / size) - 1) * min(size.y, size.z);
 }
 // Lưỡi chó: dải bầu tròn nằm trên hàm dưới, vắt qua môi rồi rủ xuống gọn gàng. Trả về khoảng cách và vị trí dọc lưỡi.
 float2 tongue(float3 m) {
@@ -220,7 +223,7 @@ float core(float3 p) {
     if (F.w > 0 && h < 24) {
         // Hàm và lưỡi ghép sau cùng: hòa chung với cổ thì phồng thành nọng, hòa với lông thì lưỡi lem viền.
         float3 m = at_mouth(v);
-        d = smax(smin(d, jaw(m), D.w > 0 ? 4 : 1.6), -hollow(m), .8);
+        d = smax(smin(d, jaw(m), D.w > 0 ? 4 : 1.6), -hollow(m), .65 * saturate(F.w * 2.0));
         if (L.w > 0) d = min(d, tongue(m).x);
     }
     return d;
@@ -355,7 +358,7 @@ float3 paint(float3 p, float3 n) {
             col *= 1 + .18 * ss(1, .2, length(float2(l / .44, (u + .4) / .3)));
         }
         // Làm tối nhẹ ngay đúng khe tiếp xúc 3D giữa 3 cục đất sét (2 đệm trên + 1 cằm dưới).
-        float shut = ss(.3, .05, F.w);
+        float shut = ss(.16, .03, F.w);
         float3 mp = muzzle_parts(v);
         float pads = smin(mp.x, mp.y, Base.w > 3.5 ? .48 : .38);
         float lip_seam = ss(Base.w > 3.5 ? .95 : .78, 0, abs(pads - mp.z)) * ss(1.3, -.2, max(pads, mp.z));
@@ -382,9 +385,11 @@ float3 paint(float3 p, float3 n) {
         if (F.w > 0) {
             // Trong miệng đỏ rượu ấm, dưới đáy là lưỡi hồng đất sét tròn gọn.
             float3 b = at_mouth(v);
-            float low = b.z / low_lip();
+            float span = max(.3 - low_lip(), .5);
+            float low = saturate((-.3 - b.z) / span);
             float3 inside = lerp(rgb(90, 32, 36), rgb(245, 132, 150), L.w > 0 ? 0 : ss(.46, .64, low - .02 * b.y * b.y));
-            col = lerp(col, inside, ss(.55, .2, hollow(b)));
+            float open_m = ss(.05, .20, F.w);
+            col = lerp(col, inside, ss(.32 * open_m, .04, hollow(b)) * open_m);
             if (L.w > 0) {
                 float2 lick = tongue(b);
                 float3 pink = lerp(rgb(236, 118, 136), rgb(248, 140, 156), ss(.1, .6, lick.y));
