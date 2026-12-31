@@ -8,18 +8,18 @@
 
 <p align="center">
   Bốn chú mèo, hai chú chó, biết chạy, lăn, vồ mồi rồi ngủ khì cạnh chuột.<br>
-  Miễn phí, mã nguồn mở. Bộ cài khoảng 1 MB.
+  Miễn phí. Bộ cài khoảng 1 MB.
 </p>
 
 <p align="center"><a href="README.md">English</a> · <b>Tiếng Việt</b> · <a href="README.zh.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.th.md">ไทย</a> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=Mới%20nhất" alt="Bản phát hành mới nhất" valign="middle"></a></p>
 
-<p align="center"><img src="assets/readme/tour.webp" width="100%" alt="Mèo Xiêm và Husky chạy theo chuột, lăn, vồ mồi, chóng mặt ngã, rồi ngồi xuống và ngủ"></p>
+<p align="center"><img src="assets/readme/tour.webp" width="100%" alt="Mèo Xiêm và Husky chạy theo chuột, lăn, vồ mồi, chóng mặt ngã, liếm tay hoặc gãi ngứa, rồi ngủ"></p>
 
 <p align="center"><sub>Mèo Xiêm bên trái, Husky bên phải, cùng chạy theo một đường chuột.</sub></p>
 
 > **Chỉ tải từ nguồn của tác giả.** puwpet chỉ phát hành tại [github.com/erikpuw/puwpet](https://github.com/erikpuw/puwpet). Bản tải từ nơi khác có thể đã bị sửa.
 
-[Cài vào máy](#cài-vào-máy) · [Thú cưng](#thú-cưng) · [Thú cưng làm gì](#thú-cưng-làm-gì) · [Cài đặt](#cài-đặt) · [Nên biết](#nên-biết) · [Tự đóng gói](#tự-đóng-gói)
+[Cài vào máy](#cài-vào-máy) · [Thú cưng](#thú-cưng) · [Engine riêng](#engine-riêng) · [Thú cưng làm gì](#thú-cưng-làm-gì) · [Cài đặt](#cài-đặt) · [Nên biết](#nên-biết) · [Tự đóng gói](#tự-đóng-gói)
 
 ## Cài vào máy
 
@@ -43,6 +43,12 @@ Bộ cài chưa có chữ ký số nên Windows có thể hỏi lại. Nếu th�
 
 Con nào cũng được vẽ 3D, chuột đi hướng nào thì quay người theo hướng đó. Bạn chọn mèo Xiêm, mèo đen, mèo cam, mèo bò sữa, chó Corgi hoặc chó Husky. Hai chú chó thè lưỡi khi ngồi, con nào kêu cũng há miệng.
 
+## Engine riêng
+
+puwpet dùng puw3D-engine tự phát triển để vẽ thú cưng.
+
+Hình dáng, bộ lông, bóng đổ mềm và cái đuôi đung đưa đều do engine này vẽ ra. Engine nằm sẵn trong puwpet, bạn không phải cài thêm gì. Mã nguồn của engine không công khai.
+
 ## Thú cưng làm gì
 
 | Khi bạn | Thú cưng |
@@ -56,9 +62,9 @@ Con nào cũng được vẽ 3D, chuột đi hướng nào thì quay người th
 | Gõ phím | Ngồi xuống, lấy bàn phím nhỏ ra gõ theo |
 | Giữ phím Ctrl | Đứng yên cho bạn vuốt ve |
 | Giữ Ctrl và rê chuột vuốt lên mình nó | Dụi đầu, tim bay lên. Vuốt thêm một lúc thì nằm ngửa cho xoa bụng |
-| Để yên chuột | Ngồi xuống, vươn vai, rồi ngủ |
+| Để yên chuột | Ngồi xuống, kêu một tiếng, rồi nhìn quanh. Mèo liếm tay. Chó gãi ngứa bằng chân sau rồi nhảy vòng tròn. Nhìn quanh thêm lần nữa, vươn vai rồi ngủ |
 
-Đứng lại thì thú cưng lắc đuôi. Ngồi lâu, nó kêu một tiếng trong bong bóng thoại nhỏ, theo ngôn ngữ bạn chọn.
+Đứng lại thì thú cưng lắc đuôi. Đuôi, tai và râu đung đưa theo từng bước chạy. Tiếng kêu hiện trong bong bóng thoại nhỏ, theo ngôn ngữ bạn chọn. Bạn nhúc nhích chuột lúc nào, nó chạy theo lúc đó.
 
 ## Cài đặt
 
@@ -82,17 +88,11 @@ Mục "Giới thiệu" ở cuối bảng ghi số phiên bản và có nút mở
 
 ## Tự đóng gói
 
-Cần [Rust](https://rustup.rs). Lệnh này tạo bộ cài trong `dist`:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/package.ps1
-```
-
-Muốn chạy thử mà không cài thì dùng `cargo run --release`.
+Mã trong kho này không tự đóng gói được, vì puw3D-engine là phần riêng. Muốn dùng puwpet, bạn [tải bộ cài](https://github.com/erikpuw/puwpet/releases/latest).
 
 ## Giấy phép
 
-[MIT](LICENSE). Các thư viện đang dùng được ghi trong [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+[MIT](LICENSE) cho phần mã trong kho này, không gồm puw3D-engine. Các thư viện đang dùng được ghi trong [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
 
 ## Lời cảm ơn
 

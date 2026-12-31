@@ -34,8 +34,29 @@ const REST_RIGHT: f32 = -FRAC_PI_2 + 0.95;
 const LYING_LEFT: f32 = -2.8;
 const LYING_RIGHT: f32 = -0.35;
 
-/// Để chuột yên bao nhiêu giây thì làm gì.
-const RESTING: [(f32, Act); 5] = [(0.0, Act::Idle), (3.0, Act::Sit), (13.0, Act::Stretch), (14.5, Act::Sit), (25.0, Act::Sleep)];
+/// Để chuột yên bao nhiêu giây thì làm gì. Ngồi được bốn giây thì kêu một lần, rồi mới nhìn quanh.
+const SIT_AFTER: f32 = 3.0;
+const CAT_REST: [(f32, Act); 8] = [
+    (0.0, Act::Idle),
+    (SIT_AFTER, Act::Sit),
+    (9.0, Act::Look),
+    (12.8, Act::Lick),
+    (17.6, Act::Look),
+    (21.4, Act::Stretch),
+    (23.0, Act::Sit),
+    (25.0, Act::Sleep),
+];
+const DOG_REST: [(f32, Act); 9] = [
+    (0.0, Act::Idle),
+    (SIT_AFTER, Act::Sit),
+    (9.0, Act::Look),
+    (12.6, Act::Scratch),
+    (15.6, Act::Spin),
+    (18.1, Act::Look),
+    (21.7, Act::Stretch),
+    (23.3, Act::Sit),
+    (25.0, Act::Sleep),
+];
 
 /// Gõ ngớt chừng này giây thì cất bàn phím.
 const TYPING: f32 = 2.5;
@@ -222,7 +243,7 @@ impl Follower {
         if m.typed {
             self.keys += 1.0;
             // Còn gõ thì còn thức: gõ xong ngồi lại, rồi mới tính giờ đi ngủ.
-            self.idle = self.idle.min(RESTING[1].0);
+            self.idle = self.idle.min(SIT_AFTER);
             self.anim.strike();
         }
         let typing = self.anim.act() == Act::Type || self.keys >= WARMED_UP;
@@ -422,7 +443,8 @@ impl Follower {
         if m.busy {
             return (Act::Wait, false);
         }
-        (RESTING.iter().rev().find(|r| self.idle >= r.0).map_or(Act::Idle, |r| r.1), false)
+        let resting: &[(f32, Act)] = if self.anim.dog { &DOG_REST } else { &CAT_REST };
+        (resting.iter().rev().find(|r| self.idle >= r.0).map_or(Act::Idle, |r| r.1), false)
     }
 
     /// Mỗi nấc cuộn đẩy cho lăn thêm một chút rồi chậm dần: cuộn xuống lăn tới, cuộn lên lăn lui.

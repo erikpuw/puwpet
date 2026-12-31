@@ -8,18 +8,18 @@
 
 <p align="center">
   四只猫、两只狗，在鼠标旁边跑、打滚、扑抓、打盹。<br>
-  免费开源，安装程序约 1 MB。
+  免费，安装程序约 1 MB。
 </p>
 
 <p align="center"><a href="README.md">English</a> · <a href="README.vi.md">Tiếng Việt</a> · <b>简体中文</b> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.th.md">ไทย</a> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=最新版" alt="最新版本" valign="middle"></a></p>
 
-<p align="center"><img src="assets/readme/tour.webp" width="100%" alt="暹罗猫和哈士奇追着指针跑、打滚、扑抓、头晕摔倒，然后坐下睡着"></p>
+<p align="center"><img src="assets/readme/tour.webp" width="100%" alt="暹罗猫和哈士奇追着指针跑、打滚、扑抓、头晕摔倒、舔爪或挠痒，然后睡着"></p>
 
 <p align="center"><sub>左边是暹罗猫，右边是哈士奇，跟着同一个鼠标。</sub></p>
 
 > **请只从作者处下载。** puwpet 只在 [github.com/erikpuw/puwpet](https://github.com/erikpuw/puwpet) 发布。其他网站的副本可能被改动过。
 
-[安装](#安装) · [宠物](#宠物) · [它会做什么](#它会做什么) · [设置](#设置) · [须知](#须知) · [自行构建](#自行构建)
+[安装](#安装) · [宠物](#宠物) · [自己的引擎](#自己的引擎) · [它会做什么](#它会做什么) · [设置](#设置) · [须知](#须知) · [自行构建](#自行构建)
 
 ## 安装
 
@@ -43,6 +43,12 @@
 
 每只宠物都是我们用 3D 画的，鼠标往哪走，它就朝哪转。可以选暹罗猫、黑猫、橘猫、奶牛猫、柯基犬或哈士奇。两只狗坐下时会吐舌头，每只宠物叫的时候都会张嘴。
 
+## 自己的引擎
+
+puwpet 使用自主开发的 puw3D-engine 绘制每只宠物。
+
+身形、毛色、柔和的阴影和摇摆的尾巴，都由它画出来。引擎已经包含在 puwpet 里，不用另外安装。引擎的源代码不公开。
+
 ## 它会做什么
 
 | 当你 | 宠物会 |
@@ -56,9 +62,9 @@
 | 敲键盘 | 坐下来，拿出小键盘跟着敲 |
 | 按住 Ctrl | 站着不动，让你摸 |
 | 按住 Ctrl，用鼠标抚摸它 | 蹭蹭你，冒出爱心。多摸一会儿，它会翻身露出肚皮 |
-| 让鼠标不动 | 坐下，伸懒腰，然后睡着 |
+| 让鼠标不动 | 坐下，叫一声，四处看看。猫会舔爪子。狗会用后腿挠痒，再蹦跳着转圈。再看看四周，伸个懒腰，然后睡着 |
 
-停下时，宠物会摇尾巴。坐久了，它会用你选的语言叫一声，叫声写在小气泡里。
+停下时，宠物会摇尾巴。尾巴、耳朵和胡须会随着动作轻轻晃动。叫声会用你选的语言写在小气泡里。只要一动鼠标，它就会马上跟过来。
 
 ## 设置
 
@@ -82,17 +88,11 @@
 
 ## 自行构建
 
-需要 [Rust](https://rustup.rs)。以下命令会把安装程序放到 `dist`：
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/package.ps1
-```
-
-想不安装直接试用，请运行 `cargo run --release`。
+puw3D-engine 不公开，所以只用这里的代码无法构建。想使用 puwpet，请[下载安装程序](https://github.com/erikpuw/puwpet/releases/latest)。
 
 ## 许可证
 
-[MIT](LICENSE)。所用的库列在 [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) 中。
+本仓库中的代码采用 [MIT](LICENSE) 许可证，不包括 puw3D-engine。所用的库列在 [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) 中。
 
 ## 致谢
 

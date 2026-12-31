@@ -8,18 +8,18 @@
 
 <p align="center">
   猫 4 匹と犬 2 匹が、マウスのそばで走り、転がり、飛びつき、居眠りします。<br>
-  無料のオープンソース。インストーラーは約 1 MB です。
+  無料です。インストーラーは約 1 MB です。
 </p>
 
 <p align="center"><a href="README.md">English</a> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.zh.md">简体中文</a> · <b>日本語</b> · <a href="README.ko.md">한국어</a> · <a href="README.th.md">ไทย</a> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=最新版" alt="最新リリース" valign="middle"></a></p>
 
-<p align="center"><img src="assets/readme/tour.webp" width="100%" alt="シャム猫とハスキーがポインターを追いかけ、転がり、飛びつき、目を回して倒れ、座って眠る様子"></p>
+<p align="center"><img src="assets/readme/tour.webp" width="100%" alt="シャム猫とハスキーがポインターを追いかけ、転がり、飛びつき、目を回して倒れ、前足をなめたり体をかいたりしてから眠る様子"></p>
 
 <p align="center"><sub>左がシャム猫、右がハスキー。同じマウスを追いかけています。</sub></p>
 
 > **必ず作者の配布元からダウンロードしてください。** puwpet の配布元は [github.com/erikpuw/puwpet](https://github.com/erikpuw/puwpet) だけです。ほかのサイトのものは改変されているおそれがあります。
 
-[インストール](#インストール) · [ペット](#ペット) · [できること](#できること) · [設定](#設定) · [知っておきたいこと](#知っておきたいこと) · [ビルド](#ビルド)
+[インストール](#インストール) · [ペット](#ペット) · [自作のエンジン](#自作のエンジン) · [できること](#できること) · [設定](#設定) · [知っておきたいこと](#知っておきたいこと) · [ビルド](#ビルド)
 
 ## インストール
 
@@ -43,6 +43,12 @@
 
 どのペットも 3D で描いたので、マウスが動いた方へ体ごと向きます。シャム猫、黒猫、茶トラ、タキシード猫、コーギー、ハスキーから選べます。犬は座ると舌を出します。鳴くときは、どのペットも口を開けます。
 
+## 自作のエンジン
+
+puwpet は、独自に開発した puw3D-engine でペットを描いています。
+
+体の形、毛の色、やわらかい影、しっぽの揺れは、どれもこのエンジンが描いています。puwpet に入っているので、追加のインストールはいりません。エンジンのソースコードは公開していません。
+
 ## できること
 
 | あなたの操作 | ペットの動き |
@@ -56,9 +62,9 @@
 | キーボードを打つ | 座って、小さなキーボードを一緒に打つ |
 | Ctrl キーを押し続ける | その場で止まり、なでさせてくれる |
 | Ctrl キーを押したままマウスでなでる | 頭をすり寄せ、ハートが浮かぶ。なで続けると、おなかを見せて寝転ぶ |
-| マウスを止めておく | 座って伸びをし、やがて眠る |
+| マウスを止めておく | 座って一度鳴き、あたりを見回す。猫は前足をなめる。犬は後ろ足で体をかき、跳ねながらくるくる回る。もう一度見回すと、伸びをして眠る |
 
-止まるとしっぽを揺らします。しばらく座っていると、選んだ言語で、小さなふきだしの中で鳴きます。
+止まるとしっぽを揺らします。しっぽと耳とひげは、動きに合わせてふわりと揺れます。鳴き声は、選んだ言語で小さなふきだしに出ます。マウスを動かせば、いつでもすぐに追いかけてきます。
 
 ## 設定
 
@@ -82,17 +88,11 @@
 
 ## ビルド
 
-[Rust](https://rustup.rs) が必要です。次のコマンドで `dist` にインストーラーができます。
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/package.ps1
-```
-
-インストールせずに試すには `cargo run --release` を実行します。
+puw3D-engine は非公開のため、ここにあるコードだけではビルドできません。puwpet を使うには[インストーラーをダウンロード](https://github.com/erikpuw/puwpet/releases/latest)してください。
 
 ## ライセンス
 
-[MIT](LICENSE)。使用しているライブラリは [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) に記載しています。
+このリポジトリのコードは [MIT](LICENSE) です。puw3D-engine は含みません。使用しているライブラリは [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) に記載しています。
 
 ## 謝辞
 

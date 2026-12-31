@@ -27,6 +27,14 @@ pub enum Act {
     Roll,
     Fall,
     Type,
+    /// Ngồi nhìn quanh.
+    Look,
+    /// Mèo ngồi liếm tay.
+    Lick,
+    /// Chó ngồi gãi ngứa bằng chân sau.
+    Scratch,
+    /// Chó nhảy vòng tròn.
+    Spin,
     /// Đứng cho vuốt ve.
     Pet,
     /// Khoái quá, nằm ngửa cho xoa bụng.
@@ -65,6 +73,10 @@ enum Figure {
     Belly,
     /// Ngồi chồm tới, hai tay đặt trên bàn phím.
     Desk,
+    /// Ngồi cúi đầu, đưa một tay lên miệng.
+    Groom,
+    /// Ngồi nghiêng đầu, đưa một chân sau lên cổ.
+    Itch,
 }
 
 /// Trong khoảng `from..to` giây thì chuyển sang dáng `figure`; mắt đổi khi đi được nửa đường.
@@ -91,7 +103,10 @@ impl Act {
         use Figure::*;
         match self {
             Act::Idle | Act::Walk | Act::Run => const { &[key(0.0, 0.0, Stand, Open)] },
-            Act::Sit | Act::Wait => const { &[key(0.0, 0.0, Sit, Open)] },
+            Act::Sit | Act::Wait | Act::Look => const { &[key(0.0, 0.0, Sit, Open)] },
+            Act::Lick => const { &[key(0.0, 0.0, Sit, Open), key(0.1, 0.6, Groom, Happy)] },
+            Act::Scratch => const { &[key(0.0, 0.0, Sit, Open), key(0.05, 0.45, Itch, Happy)] },
+            Act::Spin => const { &[key(0.0, 0.0, Stand, Open)] },
             Act::Sleep => const { &[key(0.0, 0.0, Sit, Open), key(0.3, 1.1, Curl, Closed)] },
             Act::Wake => const { &[key(0.0, 0.0, Curl, Closed), key(0.1, 0.45, Sit, Open), key(0.6, 0.85, Stand, Open)] },
             Act::Stretch => const {
@@ -114,7 +129,7 @@ impl Act {
     /// Động tác tự hết sau bao lâu; không có thì diễn mãi.
     pub fn duration(self) -> Option<f32> {
         match self {
-            Act::Idle | Act::Walk | Act::Run | Act::Sit | Act::Wait | Act::Sleep | Act::Drag | Act::Roll | Act::Type | Act::Pet | Act::Bliss => None,
+            Act::Idle | Act::Walk | Act::Run | Act::Sit | Act::Wait | Act::Sleep | Act::Drag | Act::Roll | Act::Type | Act::Look | Act::Lick | Act::Scratch | Act::Spin | Act::Pet | Act::Bliss => None,
             Act::Fall => Some(3.1),
             _ => self.keys().last().map(|k| k.to),
         }
@@ -126,8 +141,8 @@ impl Act {
     fn entry(self) -> (f32, f32) {
         match self {
             Act::LeftPaw | Act::RightPaw | Act::BothPaws | Act::Drag => (42.0, 1.0),
-            Act::Walk | Act::Run | Act::Roll => (18.0, 0.9),
-            Act::Sit | Act::Wait | Act::Sleep | Act::Type => (12.0, 0.8),
+            Act::Walk | Act::Run | Act::Roll | Act::Spin => (18.0, 0.9),
+            Act::Sit | Act::Wait | Act::Sleep | Act::Type | Act::Look | Act::Lick | Act::Scratch => (12.0, 0.8),
             _ => (14.0, 0.75),
         }
     }
@@ -180,6 +195,15 @@ const TOE: f32 = 1.9;
 /// Từ thân tới chỗ chuột khi đứng yên. Đúng tầm tay với, nên vỗ hay buông con mồi thì thân cũng không phải xê dịch.
 pub const REST: V3 = V3(HOLD.0 + TOE, 0.0, 0.0);
 
+/// Nhịp liếm tay và nhịp gãi, tính bằng radian mỗi giây.
+const LAP: f32 = 9.0;
+const CLAW: f32 = 36.0;
+/// Nhảy vòng tròn: mấy vòng, trong bao nhiêu giây, mấy cú nhún, và vòng rộng cỡ nào.
+const TURNS: f32 = 2.0;
+const SPIN: f32 = 2.4;
+const HOPS: f32 = 6.0;
+const CIRCLE: f32 = 9.0;
+
 /// Tâm bàn phím nằm trước thân bao xa, và một lần nhấc tay gõ kéo dài bao lâu.
 pub const DESK: f32 = 25.0;
 const KEYSTROKE: f32 = 0.16;
@@ -224,6 +248,10 @@ struct Stance {
     paws: [V3; 4],
     /// Khuỷu trước và khuỷu sau đưa ra bao nhiêu.
     knees: [f32; 2],
+    /// Khớp của chân sau trái và phải gập thêm bao nhiêu khi nhấc lên gãi.
+    crook: [V3; 2],
+    /// Mũi bàn chân sau trái và phải lệch khỏi hướng thường bao nhiêu.
+    toes: [V3; 2],
     /// Gốc tính từ hông.
     tail: Chain,
     /// Đuôi dựng thì lắc ngang bao nhiêu, đuôi nằm thì quét bao nhiêu.
@@ -257,6 +285,8 @@ impl Stance {
             neck: v(self.neck, o.neck),
             paws: std::array::from_fn(|i| v(self.paws[i], o.paws[i])),
             knees: std::array::from_fn(|i| f(self.knees[i], o.knees[i])),
+            crook: std::array::from_fn(|i| v(self.crook[i], o.crook[i])),
+            toes: std::array::from_fn(|i| v(self.toes[i], o.toes[i])),
             tail: chain(&self.tail, &o.tail),
             swing: f(self.swing, o.swing),
             sweep: f(self.sweep, o.sweep),
@@ -278,6 +308,8 @@ const STAND: Stance = Stance {
     neck: V3(10.0, 0.0, 22.0),
     paws: [V3(14.0, 6.0, 5.8), V3(14.0, -6.0, 5.8), V3(-16.0, 6.6, 5.8), V3(-16.0, -6.6, 5.8)],
     knees: [-1.4, 3.2],
+    crook: [V3(0.0, 0.0, 0.0); 2],
+    toes: [V3(0.0, 0.0, 0.0); 2],
     tail: Chain { at: V3(-10.0, 0.0, 6.0), pitch: 0.55, yaw: PI, bend: 1.45, coil: 0.0, length: 48.0 },
     swing: 0.95,
     sweep: 0.0,
@@ -311,7 +343,8 @@ pub struct Pose {
     pub radius: [f32; SPINE],
     pub head: V3,
     pub paws: [V3; 4],
-    pub bend: [f32; 4],
+    pub bend: [V3; 4],
+    pub toes: [V3; 4],
     pub tail: [V3; TAIL],
     pub yaw: f32,
     pub pitch: f32,
@@ -345,7 +378,8 @@ impl Stance {
             radius: self.girth,
             head: spine[SPINE - 1] + self.neck,
             paws: self.paws,
-            bend: [elbow, elbow, hock, hock],
+            bend: [V3(elbow, 0.0, 0.0), V3(elbow, 0.0, 0.0), V3(hock, 0.0, 0.0) + self.crook[0], V3(hock, 0.0, 0.0) + self.crook[1]],
+            toes: [V3::default(), V3::default(), self.toes[0], self.toes[1]],
             tail,
             yaw: self.yaw,
             pitch: self.pitch,
@@ -365,6 +399,8 @@ pub struct Animator {
     /// Thời gian đã ở trong động tác hiện tại.
     pub t: f32,
     pub time: f32,
+    /// Như `time` nhưng không mất số lẻ khi chạy nhiều ngày, cho phần vật lý.
+    pub clock: f64,
     /// Đã bao lâu từ lúc vung chân, vẫn chạy tiếp khi giữ chuột.
     pub swung: f32,
     pub pose: Pose,
@@ -428,6 +464,7 @@ impl Animator {
             act: Act::Idle,
             t: 0.0,
             time: 0.0,
+            clock: 0.0,
             swung: 0.0,
             pose: STAND.build(0.0, 0.0, 1.0),
             shown: STAND,
@@ -503,6 +540,7 @@ impl Animator {
 
     pub fn step(&mut self, dt: f32) {
         self.time += dt;
+        self.clock += dt as f64;
         let desk = if self.act == Act::Type { 1.0 } else { 0.0 };
         self.desk += (desk - self.desk) * (1.0 - (-14.0 * dt).exp());
         self.purred = (self.purred + dt).min(CALL);
@@ -511,11 +549,15 @@ impl Animator {
         }
         // Chó thè lưỡi thở khi ngồi và khi được vuốt, sắp sủa thì rụt vào; kêu thì con nào cũng há miệng, rừ thì không.
         let barks = self.act == Act::Sit && (CALL_AFTER - 0.25..CALL_AFTER + 0.7 * CALL).contains(&self.t);
-        let pants = self.dog && !barks && (matches!(self.act, Act::Sit | Act::Wait | Act::Type) || self.delighted());
-        self.tongue += (if pants { 1.0 } else { 0.0 } - self.tongue) * (1.0 - (-14.0 * dt).exp());
+        let pants = self.dog && !barks && (matches!(self.act, Act::Sit | Act::Wait | Act::Type | Act::Look | Act::Spin) || self.delighted());
+        // Mèo liếm tay: thè lưỡi lúc cúi sát tay, kéo lưỡi theo đầu ngẩng lên, tới đỉnh thì rụt vào.
+        let laps = if self.act == Act::Lick && self.t > 0.45 { 0.5 + 0.5 * (self.t * LAP + 1.8).cos() } else { 0.0 };
+        self.tongue += (if pants { 1.0 } else { laps } - self.tongue) * (1.0 - (-14.0 * dt).exp());
         let call = self.voice().filter(|_| self.act == Act::Sit).map_or(0.0, |said| smooth(0.0, 0.08, said) * smooth(0.6, 0.35, said));
         let breath = 0.42 + 0.13 * (self.time * PANT).sin();
-        self.gape += (call.max(breath * self.tongue) - self.gape) * (1.0 - (-20.0 * dt).exp());
+        // Mèo liếm thì hàm khép cùng lúc với lưỡi rụt, trễ hơn là hở ra lòng miệng tối.
+        let (ajar, pace) = if !self.dog && self.tongue > 0.03 { (0.3 * smooth(0.25, 0.7, self.tongue), 60.0) } else { (breath * self.tongue, 20.0) };
+        self.gape += (call.max(ajar) - self.gape) * (1.0 - f32::exp(-pace * dt));
         for stroke in &mut self.strokes {
             *stroke = (*stroke + dt).min(KEYSTROKE);
         }
@@ -611,6 +653,7 @@ impl Animator {
         let turned = match self.act {
             Act::Fall => self.t.min(1.0).powf(0.8),
             Act::Purr => smooth(0.2, 1.8, self.t),
+            Act::Spin => TURNS * smooth(0.0, SPIN, self.t),
             _ => 0.0,
         };
         self.heading + TAU * turned
@@ -642,6 +685,10 @@ impl Animator {
             Act::Fall => self.reel(&mut p),
             Act::Roll => p.tumble = self.roll_angle,
             Act::Type => self.type_away(&mut p),
+            Act::Look => self.glance(&mut p),
+            Act::Lick => self.lap(&mut p),
+            Act::Scratch => self.claw(&mut p),
+            Act::Spin => self.hop(&mut p),
             Act::Pet => self.nuzzle(&mut p),
             Act::Bliss => self.wriggle(&mut p),
             _ => {}
@@ -752,6 +799,60 @@ impl Animator {
         }
     }
 
+    /// Ngoảnh sang bên này, ngừng một lát, sang bên kia, rồi nhìn thẳng lại.
+    fn glance(&self, p: &mut Stance) {
+        let (t, side) = (self.t, self.side);
+        let away = smooth(1.5, 1.95, t) * smooth(3.3, 2.85, t);
+        p.yaw += side * (1.0 * smooth(0.15, 0.6, t) * smooth(1.95, 1.5, t) - 0.75 * away);
+        p.pitch += 0.1 * away;
+        p.roll += side * 0.08 * away;
+        p.neck.1 -= side * 1.2 * away;
+    }
+
+    /// Tay giữ yên dưới miệng, đầu cúi chạm tay rồi ngẩng lên.
+    fn lap(&self, p: &mut Stance) {
+        let part = smooth(0.35, 0.6, self.t);
+        let up = (self.t * LAP).sin() * part;
+        p.pitch += 0.1 * up;
+        p.neck.2 += 1.1 * up;
+    }
+
+    /// Gãi liền một mạch, chân đung đưa quanh gối.
+    fn claw(&self, p: &mut Stance) {
+        let part = smooth(0.35, 0.5, self.t);
+        let beat = (self.t * CLAW).sin() * part;
+        let leg = self.near(2);
+        p.paws[leg] = p.paws[leg] + V3(1.6, 0.0, 0.6) * beat;
+        p.toes[leg - 2] = p.toes[leg - 2] + V3(1.2, 0.0, 0.4) * beat;
+        p.roll += 0.035 * self.side * beat;
+        p.neck.2 += 0.4 * beat;
+    }
+
+    /// Nhún từng cú, thân nằm lệch ra ngoài tâm nên đi thành vòng tròn.
+    fn hop(&self, p: &mut Stance) {
+        let part = smooth(0.0, 0.3, self.t) * smooth(SPIN, SPIN - 0.3, self.t);
+        let beat = (self.t / SPIN * HOPS).clamp(0.0, HOPS) * PI;
+        let (up, sway) = (beat.sin().abs() * part, beat.cos() * part);
+        let out = V3(0.0, -CIRCLE * part, 0.0);
+        p.back.at = p.back.at + out;
+        for (i, paw) in p.paws.iter_mut().enumerate() {
+            let reach = if i < 2 { 5.0 } else { -5.0 };
+            *paw = *paw + out + V3(reach * up, 0.0, 2.5 * up);
+        }
+        p.lift = 9.0 * up;
+        p.back.pitch += 0.1 * sway;
+        // Cong người theo vòng, ngoái đầu vào trong.
+        p.back.coil += 0.4 * part;
+        p.yaw += 0.35 * part;
+        p.ears += 0.35 * up;
+        p.swing = 0.95;
+    }
+
+    /// Chân ở phía người xem: `0` là cặp trước, `2` là cặp sau.
+    fn near(&self, pair: usize) -> usize {
+        pair + (self.side < 0.0) as usize
+    }
+
     /// Tay nào gõ thì nhấc lên, với sang phím khác rồi hạ xuống; vai và đầu ngả theo tay.
     fn type_away(&self, p: &mut Stance) {
         for (i, stroke) in self.strokes.iter().enumerate() {
@@ -809,7 +910,7 @@ impl Animator {
     /// Đứng yên thì ngoảnh về phía người xem, nhưng không quá một góc vừa phải.
     fn look(&self, p: &mut Stance) {
         let most = match self.act {
-            Act::Sit | Act::Wait => 0.52,
+            Act::Sit | Act::Wait | Act::Look => 0.52,
             Act::Idle | Act::Walk => 0.26,
             // Vừa nhìn người xem vừa ngó bàn phím.
             Act::Type => 0.3,
@@ -881,6 +982,27 @@ impl Animator {
                 p.paws[0] = V3(DESK - 4.0, 8.5, 10.5);
                 p.paws[1] = V3(DESK - 4.0, -8.5, 10.5);
                 p.pitch = -0.12;
+            }
+            Figure::Groom => {
+                p = self.figure(Figure::Sit);
+                p.neck = V3(9.0, 1.0 * side, 18.5);
+                p.yaw = 0.35 * side;
+                p.pitch = -0.34;
+                p.paws[self.near(0)] = V3(26.5, 6.0 * side, 29.0);
+            }
+            Figure::Itch => {
+                p = self.figure(Figure::Sit);
+                p.back.pitch = 1.0;
+                p.neck = V3(5.0, 3.0 * side, 18.5);
+                p.yaw = 0.3 * side;
+                p.pitch = -0.05;
+                p.roll = -0.34 * side;
+                p.ears = 0.3;
+                p.sweep = 0.3;
+                // Gối ôm sát hông nên đùi ẩn trong thân; bàn chân duỗi theo cẳng chân, hơi ngả về phía đầu.
+                p.paws[self.near(2)] = V3(3.5, 21.0 * side, 27.0);
+                p.crook[self.near(0)] = V3(-2.0, -2.0 * side, -4.0);
+                p.toes[self.near(0)] = V3(-4.6, 1.2 * side, 8.3);
             }
             Figure::Curl => {
                 // Cuộn tròn, dựng với mặt hướng -y rồi xoay cho mặt luôn về phía người xem.

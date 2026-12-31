@@ -2,7 +2,7 @@
 
 Bug reports, translation fixes and small pull requests are welcome. New here? Look for issues labelled [good first issue](https://github.com/erikpuw/puwpet/labels/good%20first%20issue).
 
-puwpet is a free, open-source project under the MIT License. All contributions are voluntary and unpaid.
+puwpet is free. The code in this repository is under the MIT License, and puw3D-engine is not part of it. All contributions are voluntary and unpaid.
 
 Please open an issue before you add a new pet or change how an existing pet looks or moves. The six current pets and their designs are settled, and puwpet is kept small and light on purpose.
 
@@ -10,37 +10,7 @@ For a security problem, follow [SECURITY.md](SECURITY.md) and do not open a publ
 
 ## Build
 
-puwpet only builds on Windows. You need:
-
-- [Rust](https://rustup.rs) stable with the MSVC toolchain (`x86_64-pc-windows-msvc`)
-- Visual Studio Build Tools with the "Desktop development with C++" workload
-
-```powershell
-git clone https://github.com/erikpuw/puwpet.git
-cd puwpet
-cargo build --release
-target\release\puwpet.exe
-```
-
-Quit any running copy from the tray icon first. Windows cannot replace an exe that is in use.
-
-To build the installer into `dist\`:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/package.ps1
-```
-
-## Test
-
-Run this before you open a pull request:
-
-```powershell
-cargo test --workspace --locked
-```
-
-`--workspace` matters: plain `cargo test` skips the installer's tests.
-
-GitHub Actions runs the tests and builds the installer for every pull request.
+The code here does not build on its own. puwpet draws with puw3D-engine, which is private, so we build and test every change ourselves before we merge it.
 
 ## Code
 
@@ -53,7 +23,7 @@ GitHub Actions runs the tests and builds the installer for every pull request.
 
 1. Fork the repository and branch from `main`.
 2. Keep each pull request to one change.
-3. Describe what changed and how you tested it. Add screenshots or a short clip for visual changes, and note memory or GPU numbers for performance changes.
+3. Describe what changed and why.
 4. Leave the version number alone. It is raised at release time.
 
 Contributions are released under the [MIT License](LICENSE).

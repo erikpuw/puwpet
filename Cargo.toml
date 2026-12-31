@@ -1,9 +1,9 @@
 [workspace]
-members = [".", "installer"]
+members = [".", "installer", "puw3D-engine"]
 default-members = ["."]
 
 [workspace.package]
-version = "1.0.12"
+version = "2.0.1"
 
 [package]
 name = "puwpet"
@@ -14,8 +14,8 @@ license = "MIT"
 publish = false
 
 [dependencies]
-# Kiểu điểm và phép xoay mà Direct2D nhận, đã đi kèm windows.
-windows-numerics = "0.3.1"
+# Engine 3D riêng của puwpet.
+puw3D-engine = { path = "puw3D-engine" }
 
 [dependencies.windows]
 version = "0.62.2"
@@ -45,10 +45,6 @@ features = [
 
 [build-dependencies]
 winresource = "0.1.34"
-
-[build-dependencies.windows]
-version = "0.62.2"
-features = ["Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D_Fxc"]
 
 [profile.release]
 lto = true

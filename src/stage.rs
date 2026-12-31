@@ -44,10 +44,11 @@ struct Screen {
     height: u32,
     scale: f32,
     swap: IDXGISwapChain1,
-    view: ID3D11RenderTargetView,
+    /// Tờ sắp vẽ của `swap`.
+    sheet: ID3D11Texture2D,
     /// Báo khung trước đã lên màn hình, vẽ tiếp được.
     ready: HANDLE,
-    /// Chỉ tạo khi con thú kêu lần đầu.
+    /// Chỉ tạo khi con thú kêu lần đầu, rồi giữ lại dùng tiếp: bỏ đi tạo lại thì mỗi lần kêu Windows giữ luôn hai handle.
     voice: Option<Voice>,
 }
 
@@ -56,7 +57,7 @@ impl Stage {
     pub fn new(window: HWND, scale: f32) -> Result<Self> {
         unsafe {
             let (give, take) = channel();
-            std::thread::spawn(move || Renderer::lean().map(|lean| give.send(lean)));
+            std::thread::spawn(move || Renderer::lean().map(|lean| give.send(lean).ok()));
             let (renderer, lean) = match take.recv_timeout(HEAD_START) {
                 Ok(lean) => (lean, None),
                 Err(_) => (Renderer::new()?, Some(take)),
@@ -106,10 +107,10 @@ impl Stage {
                 (s.place(cat), s.scale, s.ready)
             };
             // Chỉ dời cửa sổ khi tọa độ thật sự đổi để không làm Windows vẽ lại tooltip dưới chuột.
-            if self.last_pos != Some(at) {
-                if SetWindowPos(self.window, None, at.x, at.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE).is_ok() {
-                    self.last_pos = Some(at);
-                }
+            if self.last_pos != Some(at)
+                && SetWindowPos(self.window, None, at.x, at.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE).is_ok()
+            {
+                self.last_pos = Some(at);
             }
             match self.lean.as_ref().map(Receiver::try_recv) {
                 Some(Ok(lean)) => {
@@ -144,16 +145,16 @@ impl Stage {
         let screen = self.screen.as_mut().unwrap();
         self.renderer.dot = dot.unwrap_or_default();
         unsafe {
-            self.renderer.paint(&screen.view, &cat.anim, chosen.pet, (screen.width, screen.height), screen.scale, chosen.flat);
-            if let Some(said) = cat.anim.voice() {
+            let (width, height, scale) = (screen.width, screen.height, screen.scale);
+            let said = cat.anim.voice();
+            if let Some(said) = said {
                 if screen.voice.is_none() {
-                    screen.voice = Some(Voice::new(&screen.swap.GetBuffer(0)?)?);
+                    screen.voice = Some(Voice::new((width, height)));
                 }
-                let voice = screen.voice.as_ref().unwrap();
-                voice.draw((screen.width, screen.height), screen.scale, &cat.anim, chosen, said)?;
-            } else {
-                screen.voice = None;
+                screen.voice.as_mut().unwrap().draw(scale, &cat.anim, chosen, said)?;
             }
+            let note = said.and(screen.voice.as_ref()).map(Voice::pixels);
+            self.renderer.paint(&screen.sheet, &cat.anim, chosen.pet, (width, height, scale), chosen.flat, note)?;
             screen.swap.Present(0, DXGI_PRESENT(0)).ok()
         }
     }
@@ -188,12 +189,11 @@ impl Screen {
             ..Default::default()
         };
         let swap = factory.CreateSwapChainForComposition(&renderer.device, &desc, None)?;
-        let mut view = None;
-        renderer.device.CreateRenderTargetView(&swap.GetBuffer::<ID3D11Texture2D>(0)?, None, Some(&mut view))?;
+        let sheet = swap.GetBuffer(0)?;
         let waitable: IDXGISwapChain2 = swap.cast()?;
         waitable.SetMaximumFrameLatency(1)?;
         let ready = waitable.GetFrameLatencyWaitableObject();
-        Ok(Screen { width, height, scale, swap, view: view.unwrap(), ready, voice: None })
+        Ok(Screen { width, height, scale, swap, sheet, ready, voice: None })
     }
 
     /// Góc trên bên trái của khung vẽ trên màn hình.

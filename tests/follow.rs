@@ -351,3 +351,39 @@ fn nhan_ctrl_thoang_qua_thi_van_chay_theo() {
         assert_ne!(c.anim.act(), Act::Pet);
     }
 }
+
+#[test]
+fn de_yen_thi_dien_du_chuoi_roi_ngu_va_chi_keu_mot_lan() {
+    use Act::*;
+    for (dog, wanted) in [
+        (false, vec![Idle, Sit, Look, Lick, Look, Stretch, Sit, Sleep]),
+        (true, vec![Idle, Sit, Look, Scratch, Spin, Look, Stretch, Sit, Sleep]),
+    ] {
+        let mut c = Follower::new(500.0, 500.0, 1.0);
+        c.anim.dog = dog;
+        let (mut seen, mut calls, mut talking) = (vec![], 0, false);
+        for _ in 0..(40.0 / DT) as usize {
+            c.step(DT, at(500.0, 500.0));
+            if seen.last() != Some(&c.anim.act()) {
+                seen.push(c.anim.act());
+            }
+            let now = c.anim.voice().is_some();
+            calls += (now && !talking) as u32;
+            talking = now;
+        }
+        assert_eq!((seen, calls), (wanted, 1));
+    }
+}
+
+#[test]
+fn dang_dien_ma_chuot_di_thi_chay_theo_ngay() {
+    // Giữa lúc nhìn quanh, liếm tay hay gãi, và nhảy vòng tròn.
+    for (dog, wait, act) in [(false, 10.0, Act::Look), (false, 14.0, Act::Lick), (true, 13.5, Act::Scratch), (true, 16.5, Act::Spin)] {
+        let mut c = Follower::new(500.0, 500.0, 1.0);
+        c.anim.dog = dog;
+        rest(&mut c, at(500.0, 500.0), wait);
+        assert_eq!(c.anim.act(), act);
+        let seen = drive(&mut c, 0.5, |t| (500.0 + 900.0 * t, 500.0));
+        assert!(seen.contains(&Act::Run), "{seen:?}");
+    }
+}

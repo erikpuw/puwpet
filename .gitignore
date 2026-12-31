@@ -1,6 +1,9 @@
 /target
 /dist
 
+# Engine là mã riêng, chỉ để trên máy, không đưa lên GitHub
+/puw3D-engine
+
 # Hình nháp
 /thiet-ke
 

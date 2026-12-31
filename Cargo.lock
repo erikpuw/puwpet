@@ -76,17 +76,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "puwpet"
-version = "1.0.12"
+name = "puw3D-engine"
+version = "0.1.0"
 dependencies = [
  "windows",
- "windows-numerics",
+]
+
+[[package]]
+name = "puwpet"
+version = "2.0.1"
+dependencies = [
+ "puw3D-engine",
+ "windows",
  "winresource",
 ]
 
 [[package]]
 name = "puwpet-setup"
-version = "1.0.12"
+version = "2.0.1"
 dependencies = [
  "flate2",
  "puwpet",

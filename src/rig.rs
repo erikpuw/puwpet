@@ -1,9 +1,9 @@
 //! Bọc khung xương thành các khúc tròn để card đồ họa vẽ thành một khối liền.
 use crate::follow::GROUND;
 use crate::math::{smooth, V3};
-use crate::pet::{Pet, Shape, COLORS};
+use crate::pet::{Pet, Shape};
 use crate::pose::{Act, Animator, Eyes, Heart, Pose, DESK, HEARTS, SPINE, TAIL};
-use crate::render::SUPER;
+use puw3d_engine::Frame;
 use std::f32::consts::{PI, TAU};
 
 const LEGS: usize = 5;
@@ -21,61 +21,6 @@ const CENTER: f32 = 34.0;
 const PIVOT: f32 = 22.0;
 
 type F4 = [f32; 4];
-
-/// Khớp với tbuffer trong cat.hlsl.
-#[derive(Clone, Copy)]
-#[repr(C)]
-pub struct Constants {
-    a: [F4; CONES],
-    b: [F4; CONES],
-    along: [F4; CONES],
-    bounds: [F4; 6],
-    head: F4,
-    front: F4,
-    left: F4,
-    up: F4,
-    dorsal: F4,
-    side: F4,
-    skull: F4,
-    muzzle: F4,
-    eye: F4,
-    gaze: F4,
-    ear: [F4; 3],
-    clip: F4,
-    view: F4,
-    face: F4,
-    coat: [F4; COLORS],
-    nose: F4,
-    whiskers: [F4; WHISKERS * 3],
-    letters: [F4; LETTERS],
-    /// Vạch bắn ra khi vỗ: tâm, độ xa 0..1 (0 là không có), hướng.
-    sparks: F4,
-    pub dot: F4,
-    /// Bàn phím nhỏ: hiện ra bao nhiêu (0 là không có), nằm trước thân bao xa. Số thứ ba: `charms` là sao (1) hay tim (0).
-    desk: F4,
-    /// Tim khi được vuốt hoặc sao khi choáng: vị trí, cỡ, độ đậm (âm là nằm sau con thú).
-    charms: [F4; HEARTS],
-    /// Quả cầu bao toàn bộ khung xương và lề an toàn, để tia không chạm thì bỏ qua vòng lặp.
-    hull: F4,
-    /// Khung 2D quanh râu trên màn hình.
-    hair_box: F4,
-    /// Khung 2D quanh toàn bộ phần cần vẽ (con thú, bóng, tim/sao, chữ z, vạch vỗ, chấm chuột).
-    draw_box: F4,
-}
-
-impl Constants {
-    /// Đặt dấu chấm chuột dưới bàn chân và nới khung vẽ cho đủ chỗ.
-    pub(crate) fn set_dot(&mut self, dot: F4) {
-        self.dot = dot;
-        if dot[2] > 0.0 {
-            let r = dot[2] + dot[3] + 3.0;
-            self.draw_box[0] = self.draw_box[0].min(dot[0] - r);
-            self.draw_box[1] = self.draw_box[1].min(dot[1] - r);
-            self.draw_box[2] = self.draw_box[2].max(dot[0] + r);
-            self.draw_box[3] = self.draw_box[3].max(dot[1] + r);
-        }
-    }
-}
 
 /// Khoảng cách từ tâm khung vẽ xuống chân mèo, theo đơn vị khung xương.
 pub fn feet_below_center() -> f32 {
@@ -131,7 +76,7 @@ fn with(v: V3, w: f32) -> F4 {
 }
 
 /// `scale` là số điểm ảnh trên mỗi đơn vị khung xương; con thú nằm giữa khung.
-pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat: bool) -> Constants {
+pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat: bool) -> Frame {
     let shape = pet.shape();
     let fluff = if shape.furry { 8.0 } else { 0.0 };
     let p = &fitted(&cat.pose, shape);
@@ -167,11 +112,11 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat
         let (fore, s) = (i < 2, if i % 2 == 0 { 1.0 } else { -1.0 });
         let root = if fore { chest + V3(0.0, s * 5.8, -4.0) } else { hip + V3(0.0, s * 6.6, -3.0) };
         let paw = p.paws[i];
-        let knee = root.mix(paw, 0.5) + V3(p.bend[i], 0.0, 0.0);
+        let knee = root.mix(paw, 0.5) + p.bend[i];
         let (thigh, shin) = if fore { (7.6, 6.0) } else { (9.6, 6.8) };
         add(root, thigh, knee, shin, 0.0, 0.5);
         add(knee, shin, paw, 5.4, 0.5, 0.85);
-        add(paw, 5.6, paw + V3(3.8, 0.0, -0.4), 5.3, 0.85, 1.0);
+        add(paw, 5.6, paw + V3(3.8, 0.0, -0.4) + p.toes[i], 5.3, 0.85, 1.0);
     }
     let thick = |t: f32| tail_thickness(shape, t);
     for i in 0..TAIL - 1 {
@@ -227,7 +172,7 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat
         let shadow = depth * GROUND - CENTER * tall;
         clip[0] = clip[0].min(x - r - 5.0);
         clip[1] = clip[1].min((y - r).min(shadow - r * 0.5 - 4.0));
-        // Bóng ngả sang phải theo độ cao, khớp với `lean` trong cat.hlsl.
+        // Bóng ngả sang phải theo độ cao, khớp với `lean` trong ground.hlsl của engine.
         clip[2] = clip[2].max(x + r + 5.0 + e[2].max(0.0) * 0.5);
         clip[3] = clip[3].max(y + r);
     }
@@ -242,74 +187,19 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat
     let ahead = skull.0 * (1.0 - (side / skull.1).powi(2) - (high / skull.2).powi(2)).sqrt();
     let gaze = (side / skull.1.powi(2)).atan2(ahead / skull.0.powi(2));
     let open = if mode == Eyes::Open { p.open } else { 1.0 };
-    // Mắt nhắm chỉ còn một nét trên da thì không khoét hốc. Số 0,3 khớp với `eyes` trong cat.hlsl.
+    // Mắt nhắm chỉ còn một nét trên da thì không khoét hốc. Số 0,3 khớp với `eyes` trong trim.hlsl của engine.
     let socket = if matches!(mode, Eyes::Open | Eyes::Dizzy) && open >= 0.3 { open } else { 0.0 };
     let axis = tip - ear;
     let (long, axis) = (axis.len(), axis.unit());
     // Lòng tai mở ra trước và chếch sang bên.
     let wide = V3(0.86, 0.5, 0.0);
     let opening = (wide - axis * wide.dot(axis)).unit();
-    let (mut min_b, mut max_b) = ([f32::MAX; 3], [f32::MIN; 3]);
-    for b in &bounds {
-        for k in 0..3 {
-            min_b[k] = min_b[k].min(b[k] - b[3]);
-            max_b[k] = max_b[k].max(b[k] + b[3]);
-        }
-    }
-    let hc = V3((min_b[0] + max_b[0]) * 0.5, (min_b[1] + max_b[1]) * 0.5, (min_b[2] + max_b[2]) * 0.5);
-    let hr = bounds.iter().map(|b| (V3(b[0], b[1], b[2]) - hc).len() + b[3]).fold(0.0, f32::max) + 16.0;
-    let hull = with(hc, hr);
-
-    let mut hair_box = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
-    let mut fit_hair = |v: V3| {
-        let (x, y) = on_screen(v);
-        hair_box[0] = hair_box[0].min(x);
-        hair_box[1] = hair_box[1].min(y);
-        hair_box[2] = hair_box[2].max(x);
-        hair_box[3] = hair_box[3].max(y);
-    };
-    for tri in whiskers.chunks_exact(3) {
-        let [p0, p1, p2] = [tri[0], tri[1], tri[2]];
-        fit_hair(V3(p0[0], p0[1], p0[2]));
-        fit_hair(V3(p2[0], p2[1], p2[2]));
-        fit_hair(V3(2.0 * p1[0] - (p0[0] + p2[0]) * 0.5, 2.0 * p1[1] - (p0[1] + p2[1]) * 0.5, 2.0 * p1[2] - (p0[2] + p2[2]) * 0.5));
-    }
-    hair_box = [hair_box[0] - 4.0, hair_box[1] - 4.0, hair_box[2] + 4.0, hair_box[3] + 4.0];
 
     let letters = letters(cat, top);
     let sparks = sparks(cat);
-    let charms = if stars { dizzy_stars(cat.t, top, scale / SUPER as f32) } else { cat.hearts.map(|h| heart(h, (width as f32 / scale / 2.0, height as f32 / scale / 2.0))) };
-    let mut draw_box = clip;
-    if desk > 0.0 {
-        // Khớp với cỡ bàn phím trong cat.hlsl, thêm chỗ cho bóng; không nới clip của mèo.
-        for (x, y) in [(-13.0, -27.0), (-13.0, 27.0), (13.0, -27.0), (13.0, 27.0)] {
-            let (x, y) = on_screen(V3(DESK + x, y, 0.0));
-            draw_box = [draw_box[0].min(x), draw_box[1].min(y), draw_box[2].max(x), draw_box[3].max(y + 10.0)];
-        }
-    }
-    let mut include = |x: f32, y: f32, r: f32| {
-        draw_box[0] = draw_box[0].min(x - r);
-        draw_box[1] = draw_box[1].min(y - r);
-        draw_box[2] = draw_box[2].max(x + r);
-        draw_box[3] = draw_box[3].max(y + r);
-    };
-    let charm_min = 7.5 / (scale / SUPER as f32);
-    for c in &charms {
-        if c[3] != 0.0 {
-            include(c[0], c[1], c[2].max(charm_min) * 1.8 + 4.0);
-        }
-    }
-    for z in &letters {
-        if z[3] > 0.0 {
-            include(z[0], z[1], z[2] + 4.0);
-        }
-    }
-    if sparks[2] > 0.0 {
-        include(sparks[0], sparks[1], 26.0);
-    }
-    draw_box = [draw_box[0] - 3.0, draw_box[1] - 3.0, draw_box[2] + 3.0, draw_box[3] + 3.0];
+    let charms = if stars { dizzy_stars(cat.t, top, scale) } else { cat.hearts.map(|h| heart(h, (width as f32 / scale / 2.0, height as f32 / scale / 2.0))) };
 
-    Constants {
+    Frame {
         a,
         b,
         along,
@@ -326,7 +216,8 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat
         gaze: [gaze.cos(), gaze.sin(), socket, 0.0],
         ear: [with(ear, ear_wide), with(axis, long), with(opening, ear_thick)],
         clip,
-        view: [width as f32, height as f32, scale, if flat { 1.0 } else { 0.0 }],
+        // Engine tính cỡ khung theo nửa điểm ảnh.
+        view: [width as f32 * 2.0, height as f32 * 2.0, scale * 2.0, if flat { 1.0 } else { 0.0 }],
         face: [ch, sh, open, mode as i32 as f32 + cat.time.fract() * 0.5],
         coat: pet.colors(),
         nose: shape.nose,
@@ -336,9 +227,6 @@ pub fn build(cat: &Animator, pet: Pet, width: u32, height: u32, scale: f32, flat
         dot: [0.0; 4],
         desk: [desk, DESK, if stars { 1.0 } else { 0.0 }, if cat.travel > 15.0 { 1.0 } else { 0.0 }],
         charms,
-        hull,
-        hair_box,
-        draw_box,
     }
 }
 

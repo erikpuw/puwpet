@@ -8,18 +8,18 @@
 
 <p align="center">
   Four cats and two dogs run, roll, pounce and nap beside your pointer.<br>
-  Free and open source. The installer is about 1 MB.
+  Free. The installer is about 1 MB.
 </p>
 
 <p align="center"><b>English</b> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.zh.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.th.md">ไทย</a> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=Latest" alt="Latest release" valign="middle"></a></p>
 
-<p align="center"><img src="assets/readme/tour.webp" width="100%" alt="A Siamese cat and a Husky chase the pointer, roll, pounce on it, fall over dizzy, then sit and fall asleep"></p>
+<p align="center"><img src="assets/readme/tour.webp" width="100%" alt="A Siamese cat and a Husky chase the pointer, roll, pounce on it, fall over dizzy, lick a paw or scratch, then fall asleep"></p>
 
 <p align="center"><sub>The Siamese on the left and the Husky on the right, both following the same mouse.</sub></p>
 
 > **Download only from the author.** puwpet is released only at [github.com/erikpuw/puwpet](https://github.com/erikpuw/puwpet). Copies from other sites may have been modified.
 
-[Install](#install) · [Pets](#pets) · [What it does](#what-it-does) · [Settings](#settings) · [Good to know](#good-to-know) · [Build](#build)
+[Install](#install) · [Pets](#pets) · [Its own engine](#its-own-engine) · [What it does](#what-it-does) · [Settings](#settings) · [Good to know](#good-to-know) · [Build](#build)
 
 ## Install
 
@@ -43,6 +43,12 @@ The installer is not digitally signed, so Windows may ask before opening it. If 
 
 We drew every pet in 3D, so it turns to face wherever your mouse goes. Pick a Siamese, black, orange tabby or tuxedo cat, a Corgi or a Husky. The dogs stick their tongues out when they sit, and every pet opens its mouth to meow or bark.
 
+## Its own engine
+
+puwpet uses puw3D-engine, our own self-developed 3D engine, to draw every pet.
+
+The body, the fur, the soft shadows and the sway of the tail all come from this engine. It is built into puwpet, so you have nothing extra to install. Its source code is not public.
+
 ## What it does
 
 | When you | Your pet |
@@ -56,9 +62,9 @@ We drew every pet in 3D, so it turns to face wherever your mouse goes. Pick a Si
 | Type on the keyboard | Sits down with a tiny keyboard and types along |
 | Hold Ctrl | Stays put so you can pet it |
 | Hold Ctrl and stroke it with the mouse | Leans in and hearts float up. Keep going and it rolls over for a belly rub |
-| Leave the mouse still | Sits, stretches, then falls asleep |
+| Leave the mouse still | Sits, calls once and looks around. A cat licks its paw. A dog scratches with a back leg, then hops in circles. After one more look around, it stretches and falls asleep |
 
-When it stops, your pet sways its tail. Leave it sitting for a while and it meows or barks in a small speech bubble, in your language.
+When it stops, your pet sways its tail. Its tail, ears and whiskers swing a little behind each move. Its meow or bark shows in a small speech bubble, in your language. Move the mouse at any time and it follows you again.
 
 ## Settings
 
@@ -82,17 +88,11 @@ Your pointer becomes a small black dot. To keep the white arrow, turn off "Turn 
 
 ## Build
 
-You need [Rust](https://rustup.rs). This puts the installer in `dist`:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/package.ps1
-```
-
-To try puwpet without installing it, run `cargo run --release`.
+The code here does not build on its own, because puw3D-engine is private. To use puwpet, [download the installer](https://github.com/erikpuw/puwpet/releases/latest).
 
 ## License
 
-[MIT](LICENSE). The libraries it uses are listed in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+[MIT](LICENSE) for the code in this repository. puw3D-engine is not included. The libraries it uses are listed in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
 
 ## Credits
 

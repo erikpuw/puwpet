@@ -12,7 +12,7 @@ pub enum Pet {
     Husky,
 }
 
-/// Khớp với các hằng trong cat.hlsl.
+/// Khớp với các kiểu lông trong mã hình của engine.
 #[derive(Clone, Copy)]
 enum Pattern {
     Points = 0,
@@ -22,7 +22,7 @@ enum Pattern {
     Dog = 4,
 }
 
-/// Màu dạng 0xRRGGBB, theo đúng thứ tự trong cat.hlsl.
+/// Màu dạng 0xRRGGBB, theo đúng thứ tự trong frame.hlsl của engine.
 struct Coat {
     pattern: Pattern,
     base: u32,
@@ -81,7 +81,7 @@ const CAT: Shape = Shape {
     curl: 0.0,
     tail: [5.0, 5.15, 3.9],
     nose: [-0.21, 0.105, 0.072, -0.37],
-    tongue: 0.0,
+    tongue: 3.0,
     whisker: [V3(18.2, 6.3, -7.4), V3(11.0, 29.0, -7.9)],
 };
 const HUSKY: Shape = Shape {
