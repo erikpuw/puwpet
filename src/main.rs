@@ -419,11 +419,11 @@ extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM, lpara
                 DefWindowProcW(window, message, wparam, lparam)
             }
             OPEN_SETTINGS => {
-                panel::open();
+                panel::open(window);
                 LRESULT(0)
             }
             TRAY if lparam.0 as u32 == WM_LBUTTONUP => {
-                panel::open();
+                panel::open(window);
                 LRESULT(0)
             }
             TRAY if lparam.0 as u32 == WM_RBUTTONUP => {
@@ -432,7 +432,7 @@ extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM, lpara
             }
             WM_COMMAND => {
                 match wparam.0 & 0xffff {
-                    MENU_SETTINGS => panel::open(),
+                    MENU_SETTINGS => panel::open(window),
                     MENU_QUIT => PostQuitMessage(0),
                     _ => {}
                 }
