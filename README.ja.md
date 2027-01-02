@@ -70,7 +70,7 @@ puwpet は、独自に開発した puw3D-engine でペットを描いていま�
 
 時計のそばにある猫のアイコンを押します。選ぶとすぐペットが変わります。
 
-<p align="center"><img src="assets/readme/settings-ja.png" width="420" alt="puwpet の設定画面"></p>
+<p align="center"><img src="assets/readme/settings-ja.png" width="560" alt="puwpet の設定画面"></p>
 
 大きさは 3 種類。ベトナム語、英語、簡体字中国語、韓国語、日本語、タイ語、ロシア語、スペイン語、ポルトガル語、ドイツ語、フランス語の 11 言語で使えます。
 

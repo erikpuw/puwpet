@@ -70,7 +70,7 @@ Le corps, le pelage, les ombres douces et le mouvement de la queue viennent de c
 
 Cliquez sur l'icône du chat près de l'horloge. Tout change instantanément.
 
-<p align="center"><img src="assets/readme/settings-en.png" width="420" alt="Fenêtre des paramètres de puwpet"></p>
+<p align="center"><img src="assets/readme/settings-fr.png" width="560" alt="Fenêtre des paramètres de puwpet"></p>
 
 Il y a trois tailles et 11 langues : vietnamien, anglais, chinois simplifié, coréen, japonais, thaï, russe, espagnol, portugais, allemand et français.
 

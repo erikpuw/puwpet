@@ -70,7 +70,7 @@ Hình dáng, bộ lông, bóng đổ mềm và cái đuôi đung đưa đều do
 
 Bấm vào biểu tượng mèo ở góc đồng hồ. Đổi gì thì thú cưng đổi theo ngay.
 
-<p align="center"><img src="assets/readme/settings-vi.png" width="420" alt="Cửa sổ cài đặt của puwpet"></p>
+<p align="center"><img src="assets/readme/settings-vi.png" width="560" alt="Cửa sổ cài đặt của puwpet"></p>
 
 Thú cưng có ba cỡ. Ứng dụng hỗ trợ 11 ngôn ngữ: tiếng Việt, Anh, Trung giản thể, Hàn, Nhật, Thái, Nga, Tây Ban Nha, Bồ Đào Nha, Đức và Pháp.
 

@@ -70,7 +70,7 @@ puwpet은 자체 개발한 puw3D-engine으로 모든 펫을 그립니다.
 
 시계 옆의 고양이 아이콘을 누르세요. 고르는 즉시 펫이 바뀝니다.
 
-<p align="center"><img src="assets/readme/settings-ko.png" width="420" alt="puwpet 설정 창"></p>
+<p align="center"><img src="assets/readme/settings-ko.png" width="560" alt="puwpet 설정 창"></p>
 
 크기는 세 가지입니다. 베트남어, 영어, 중국어 간체, 한국어, 일본어, 태국어, 러시아어, 스페인어, 포르투갈어, 독일어, 프랑스어 등 11개 언어를 지원합니다.
 

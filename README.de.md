@@ -70,7 +70,7 @@ Im Stehen wedelt es mit dem Schwanz. Schwanz, Ohren und Schnurrhaare schwingen l
 
 Klicke auf das Katzensymbol neben der Uhr. Jede Änderung wirkt sofort.
 
-<p align="center"><img src="assets/readme/settings-en.png" width="420" alt="Einstellungsfenster von puwpet"></p>
+<p align="center"><img src="assets/readme/settings-de.png" width="560" alt="Einstellungsfenster von puwpet"></p>
 
 Es gibt drei Größen und 11 Sprachen: Vietnamesisch, Englisch, Vereinfachtes Chinesisch, Koreanisch, Japanisch, Thailändisch, Russisch, Spanisch, Portugiesisch, Deutsch und Französisch.
 

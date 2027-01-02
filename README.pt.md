@@ -70,7 +70,7 @@ Quando para, ele abana a cauda. Cauda, orelhas e bigodes balançam a cada movime
 
 Clique no ícone do gato perto do relógio. Tudo muda na hora.
 
-<p align="center"><img src="assets/readme/settings-en.png" width="420" alt="Janela de configurações do puwpet"></p>
+<p align="center"><img src="assets/readme/settings-pt.png" width="560" alt="Janela de configurações do puwpet"></p>
 
 Há três tamanhos e 11 idiomas: vietnamita, inglês, chinês simplificado, coreano, japonês, tailandês, russo, espanhol, português, alemão e francês.
 

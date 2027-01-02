@@ -70,7 +70,7 @@ When it stops, your pet sways its tail. Its tail, ears and whiskers swing a litt
 
 Click the cat icon near the clock. Your pet changes as soon as you pick something.
 
-<p align="center"><img src="assets/readme/settings-en.png" width="420" alt="The puwpet settings window"></p>
+<p align="center"><img src="assets/readme/settings-en.png" width="560" alt="The puwpet settings window"></p>
 
 Pets come in three sizes. puwpet supports 11 languages: Vietnamese, English, Simplified Chinese, Korean, Japanese, Thai, Russian, Spanish, Portuguese, German and French.
 

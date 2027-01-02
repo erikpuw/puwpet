@@ -70,7 +70,7 @@ puwpet ใช้ puw3D-engine ที่เราพัฒนาขึ้นเ�
 
 กดไอคอนแมวข้างนาฬิกา เลือกแล้วสัตว์เลี้ยงจะเปลี่ยนทันที
 
-<p align="center"><img src="assets/readme/settings-th.png" width="420" alt="หน้าต่างการตั้งค่าของ puwpet"></p>
+<p align="center"><img src="assets/readme/settings-th.png" width="560" alt="หน้าต่างการตั้งค่าของ puwpet"></p>
 
 มีให้เลือกสามขนาด รองรับ 11 ภาษา ได้แก่ เวียดนาม อังกฤษ จีนตัวย่อ เกาหลี ญี่ปุ่น ไทย รัสเซีย สเปน โปรตุเกส เยอรมัน และฝรั่งเศส
 

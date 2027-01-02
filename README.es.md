@@ -70,7 +70,7 @@ Al detenerse, mueve la cola. La cola, las orejas y los bigotes se balancean con 
 
 Haz clic en el icono del gato junto al reloj. Todo cambia al instante.
 
-<p align="center"><img src="assets/readme/settings-en.png" width="420" alt="Ventana de ajustes de puwpet"></p>
+<p align="center"><img src="assets/readme/settings-es.png" width="560" alt="Ventana de ajustes de puwpet"></p>
 
 Hay tres tamaños y 11 idiomas: vietnamita, inglés, chino simplificado, coreano, japonés, tailandés, ruso, español, portugués, alemán y francés.
 
