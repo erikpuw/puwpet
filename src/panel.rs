@@ -45,6 +45,7 @@ const LANG_BTN: (f32, f32, f32, f32) = (506.0, 103.0, 214.0, 40.0);
 const DONE_BTN: (f32, f32, f32, f32) = (624.0, 568.0, 112.0, 40.0);
 const QUIT_BTN: (f32, f32, f32, f32) = (612.0, 288.0, 108.0, 38.0);
 const GITHUB_BTN: (f32, f32, f32, f32) = (356.0, 166.0, 104.0, 36.0);
+const WEBSITE_BTN: (f32, f32, f32, f32) = (470.0, 166.0, 104.0, 36.0);
 
 // Bảng màu giấy ấm.
 const PAPER: u32 = 0xFBF6EE;
@@ -135,6 +136,7 @@ enum Hit {
     Autostart,
     Quit,
     GitHub,
+    Website,
     Done,
 }
 
@@ -360,6 +362,9 @@ impl Panel {
             Tab::About => {
                 if Rect::from_tuple(GITHUB_BTN).contains(x, y) {
                     return Some(Hit::GitHub);
+                }
+                if Rect::from_tuple(WEBSITE_BTN).contains(x, y) {
+                    return Some(Hit::Website);
                 }
             }
         }
@@ -746,7 +751,11 @@ impl Panel {
         self.fill_round(gh, 0.0, 10.0, if self.hovered == Some(Hit::GitHub) { PRESSED } else { CARD_FILL });
         self.stroke_round(gh, 0.5, 10.0, EDGE, 1.0);
         self.text("GitHub", gh, Style::line(Language::En, 13.0, true, INK, DWRITE_TEXT_ALIGNMENT_CENTER))?;
-        self.text("© 2026 erikpuw · MIT", Rect::new(474.0, 166.0, 220.0, 36.0), Style::line(language, 12.0, false, FAINT, DWRITE_TEXT_ALIGNMENT_LEADING))?;
+        let web = Rect::from_tuple(WEBSITE_BTN);
+        self.fill_round(web, 0.0, 10.0, if self.hovered == Some(Hit::Website) { PRESSED } else { CARD_FILL });
+        self.stroke_round(web, 0.5, 10.0, EDGE, 1.0);
+        self.text("Website", web, Style::line(Language::En, 13.0, true, INK, DWRITE_TEXT_ALIGNMENT_CENTER))?;
+        self.text("© 2026 erikpuw · MIT", Rect::new(586.0, 166.0, 136.0, 36.0), Style::line(language, 12.0, false, FAINT, DWRITE_TEXT_ALIGNMENT_LEADING))?;
         Ok(())
     }
 
@@ -1107,6 +1116,10 @@ unsafe fn activate(window: HWND, hit: Hit) {
         }
         Hit::GitHub => {
             ShellExecuteW(Some(window), w!("open"), w!("https://github.com/erikpuw/puwpet"), None, None, SW_SHOWNORMAL);
+            return;
+        }
+        Hit::Website => {
+            ShellExecuteW(Some(window), w!("open"), w!("https://erikpuw.github.io"), None, None, SW_SHOWNORMAL);
             return;
         }
         Hit::Quit => {
