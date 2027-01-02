@@ -11,7 +11,7 @@
   Miễn phí. Bộ cài khoảng 1 MB.
 </p>
 
-<p align="center"><a href="README.md">English</a> · <b>Tiếng Việt</b> · <a href="README.zh.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.th.md">ไทย</a> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=Mới%20nhất" alt="Bản phát hành mới nhất" valign="middle"></a></p>
+<p align="center"><a href="README.md">English</a> · <b>Tiếng Việt</b> · <a href="README.zh.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.th.md">ไทย</a> · <a href="README.ru.md">Русский</a> · <a href="README.es.md">Español</a> · <a href="README.pt.md">Português</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=Mới%20nhất" alt="Bản phát hành mới nhất" valign="middle"></a></p>
 
 <p align="center"><img src="assets/readme/tour.webp" width="100%" alt="Mèo Xiêm và Husky chạy theo chuột, lăn, vồ mồi, chóng mặt ngã, liếm tay hoặc gãi ngứa, rồi ngủ"></p>
 
@@ -72,7 +72,7 @@ Bấm vào biểu tượng mèo ở góc đồng hồ. Đổi gì thì thú cưn
 
 <p align="center"><img src="assets/readme/settings-vi.png" width="420" alt="Cửa sổ cài đặt của puwpet"></p>
 
-Thú cưng có ba cỡ. Ứng dụng có tiếng Việt, Anh, Trung giản thể, Hàn, Nhật và Thái.
+Thú cưng có ba cỡ. Ứng dụng hỗ trợ 11 ngôn ngữ: tiếng Việt, Anh, Trung giản thể, Hàn, Nhật, Thái, Nga, Tây Ban Nha, Bồ Đào Nha, Đức và Pháp.
 
 Mũi tên chuột được đổi thành chấm đen nhỏ. Thích mũi tên cũ thì tắt "Đổi chuột thành dấu chấm". Bật "Tô phẳng" thì thú cưng trông giống hình hoạt hình hơn.
 

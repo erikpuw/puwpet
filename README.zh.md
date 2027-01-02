@@ -11,7 +11,7 @@
   免费，安装程序约 1 MB。
 </p>
 
-<p align="center"><a href="README.md">English</a> · <a href="README.vi.md">Tiếng Việt</a> · <b>简体中文</b> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.th.md">ไทย</a> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=最新版" alt="最新版本" valign="middle"></a></p>
+<p align="center"><a href="README.md">English</a> · <a href="README.vi.md">Tiếng Việt</a> · <b>简体中文</b> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.th.md">ไทย</a> · <a href="README.ru.md">Русский</a> · <a href="README.es.md">Español</a> · <a href="README.pt.md">Português</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=最新版" alt="最新版本" valign="middle"></a></p>
 
 <p align="center"><img src="assets/readme/tour.webp" width="100%" alt="暹罗猫和哈士奇追着指针跑、打滚、扑抓、头晕摔倒、舔爪或挠痒，然后睡着"></p>
 
@@ -72,7 +72,7 @@ puwpet 使用自主开发的 puw3D-engine 绘制每只宠物。
 
 <p align="center"><img src="assets/readme/settings-zh.png" width="420" alt="puwpet 设置窗口"></p>
 
-宠物有三种大小。界面支持越南语、英语、简体中文、韩语、日语和泰语。
+宠物有三种大小。界面支持 11 种语言：越南语、英语、简体中文、韩语、日语、泰语、俄语、西班牙语、葡萄牙语、德语和法语。
 
 鼠标箭头会变成一个小黑点。想保留白色箭头，关掉“将鼠标指针变成圆点”即可。打开“平面上色”，宠物会更像卡通画。
 

@@ -11,7 +11,7 @@
   무료이며 설치 파일은 약 1 MB입니다.
 </p>
 
-<p align="center"><a href="README.md">English</a> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.zh.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <b>한국어</b> · <a href="README.th.md">ไทย</a> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=최신%20버전" alt="최신 릴리스" valign="middle"></a></p>
+<p align="center"><a href="README.md">English</a> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.zh.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <b>한국어</b> · <a href="README.th.md">ไทย</a> · <a href="README.ru.md">Русский</a> · <a href="README.es.md">Español</a> · <a href="README.pt.md">Português</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=최신%20버전" alt="최신 릴리스" valign="middle"></a></p>
 
 <p align="center"><img src="assets/readme/tour.webp" width="100%" alt="샴고양이와 허스키가 포인터를 쫓아 달리고, 구르고, 덮치고, 어지러워 넘어지고, 앞발을 핥거나 몸을 긁은 뒤 잠드는 모습"></p>
 
@@ -72,7 +72,7 @@ puwpet은 자체 개발한 puw3D-engine으로 모든 펫을 그립니다.
 
 <p align="center"><img src="assets/readme/settings-ko.png" width="420" alt="puwpet 설정 창"></p>
 
-크기는 세 가지입니다. 베트남어, 영어, 중국어 간체, 한국어, 일본어, 태국어로 쓸 수 있습니다.
+크기는 세 가지입니다. 베트남어, 영어, 중국어 간체, 한국어, 일본어, 태국어, 러시아어, 스페인어, 포르투갈어, 독일어, 프랑스어 등 11개 언어를 지원합니다.
 
 마우스 화살표는 작은 검은 점이 됩니다. 흰 화살표가 좋으면 "마우스 포인터를 점으로 바꾸기"를 끄세요. "평면 채색"을 켜면 만화 같은 모습이 됩니다.
 

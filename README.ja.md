@@ -11,7 +11,7 @@
   無料です。インストーラーは約 1 MB です。
 </p>
 
-<p align="center"><a href="README.md">English</a> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.zh.md">简体中文</a> · <b>日本語</b> · <a href="README.ko.md">한국어</a> · <a href="README.th.md">ไทย</a> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=最新版" alt="最新リリース" valign="middle"></a></p>
+<p align="center"><a href="README.md">English</a> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.zh.md">简体中文</a> · <b>日本語</b> · <a href="README.ko.md">한국어</a> · <a href="README.th.md">ไทย</a> · <a href="README.ru.md">Русский</a> · <a href="README.es.md">Español</a> · <a href="README.pt.md">Português</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=最新版" alt="最新リリース" valign="middle"></a></p>
 
 <p align="center"><img src="assets/readme/tour.webp" width="100%" alt="シャム猫とハスキーがポインターを追いかけ、転がり、飛びつき、目を回して倒れ、前足をなめたり体をかいたりしてから眠る様子"></p>
 
@@ -72,7 +72,7 @@ puwpet は、独自に開発した puw3D-engine でペットを描いていま�
 
 <p align="center"><img src="assets/readme/settings-ja.png" width="420" alt="puwpet の設定画面"></p>
 
-大きさは 3 種類。ベトナム語、英語、簡体字中国語、韓国語、日本語、タイ語で使えます。
+大きさは 3 種類。ベトナム語、英語、簡体字中国語、韓国語、日本語、タイ語、ロシア語、スペイン語、ポルトガル語、ドイツ語、フランス語の 11 言語で使えます。
 
 マウスの矢印は小さな黒い点になります。白い矢印のままがよければ「マウスポインターを点にする」をオフにしてください。「フラット表示」をオンにすると、アニメのような見た目になります。
 

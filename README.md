@@ -11,7 +11,7 @@
   Free. The installer is about 1 MB.
 </p>
 
-<p align="center"><b>English</b> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.zh.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.th.md">ไทย</a> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=Latest" alt="Latest release" valign="middle"></a></p>
+<p align="center"><b>English</b> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.zh.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.th.md">ไทย</a> · <a href="README.ru.md">Русский</a> · <a href="README.es.md">Español</a> · <a href="README.pt.md">Português</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=Latest" alt="Latest release" valign="middle"></a></p>
 
 <p align="center"><img src="assets/readme/tour.webp" width="100%" alt="A Siamese cat and a Husky chase the pointer, roll, pounce on it, fall over dizzy, lick a paw or scratch, then fall asleep"></p>
 
@@ -72,7 +72,7 @@ Click the cat icon near the clock. Your pet changes as soon as you pick somethin
 
 <p align="center"><img src="assets/readme/settings-en.png" width="420" alt="The puwpet settings window"></p>
 
-Pets come in three sizes, and puwpet speaks Vietnamese, English, Simplified Chinese, Korean, Japanese and Thai.
+Pets come in three sizes. puwpet supports 11 languages: Vietnamese, English, Simplified Chinese, Korean, Japanese, Thai, Russian, Spanish, Portuguese, German and French.
 
 Your pointer becomes a small black dot. To keep the white arrow, turn off "Turn the pointer into a dot". "Flat shading" gives your pet a flatter, cartoon look.
 

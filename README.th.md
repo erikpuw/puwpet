@@ -11,7 +11,7 @@
   ฟรี ตัวติดตั้งมีขนาดราว 1 MB
 </p>
 
-<p align="center"><a href="README.md">English</a> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.zh.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <b>ไทย</b> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=ล่าสุด" alt="รุ่นล่าสุด" valign="middle"></a></p>
+<p align="center"><a href="README.md">English</a> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.zh.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <b>ไทย</b> · <a href="README.ru.md">Русский</a> · <a href="README.es.md">Español</a> · <a href="README.pt.md">Português</a> · <a href="README.de.md">Deutsch</a> · <a href="README.fr.md">Français</a> · <a href="https://github.com/erikpuw/puwpet/releases/latest"><img src="https://img.shields.io/github/v/release/erikpuw/puwpet?label=ล่าสุด" alt="รุ่นล่าสุด" valign="middle"></a></p>
 
 <p align="center"><img src="assets/readme/tour.webp" width="100%" alt="แมววิเชียรมาศและฮัสกี้วิ่งไล่เมาส์ กลิ้ง กระโจน เวียนหัวล้ม เลียอุ้งเท้าหรือเกาตัว แล้วหลับไป"></p>
 
@@ -72,7 +72,7 @@ puwpet ใช้ puw3D-engine ที่เราพัฒนาขึ้นเ�
 
 <p align="center"><img src="assets/readme/settings-th.png" width="420" alt="หน้าต่างการตั้งค่าของ puwpet"></p>
 
-มีให้เลือกสามขนาด ใช้ได้ทั้งภาษาเวียดนาม อังกฤษ จีนตัวย่อ เกาหลี ญี่ปุ่น และไทย
+มีให้เลือกสามขนาด รองรับ 11 ภาษา ได้แก่ เวียดนาม อังกฤษ จีนตัวย่อ เกาหลี ญี่ปุ่น ไทย รัสเซีย สเปน โปรตุเกส เยอรมัน และฝรั่งเศส
 
 ลูกศรเมาส์จะกลายเป็นจุดดำเล็ก ๆ ถ้าชอบลูกศรสีขาวแบบเดิม ให้ปิด "เปลี่ยนตัวชี้เมาส์เป็นจุด" ส่วน "ลงสีแบบแบน" จะทำให้สัตว์เลี้ยงดูเหมือนการ์ตูนมากขึ้น
 
