@@ -265,7 +265,7 @@ fn filter_rect(i: usize) -> Rect {
     for w in widths.iter().take(i) {
         x += *w + gap;
     }
-    Rect::new(x, 32.0, widths[i], 28.0)
+    Rect::new(x, 19.0, widths[i], 28.0)
 }
 
 fn size_rect(i: usize) -> Rect {
