@@ -580,6 +580,7 @@ impl Panel {
         }
 
         // Thẻ thú cưng đang chọn ở đáy sidebar.
+        self.text(language.text(Text::Selected), Rect::new(16.0, 526.0, SIDEBAR_W - 32.0, 18.0), Style::line(language, 11.5, true, FAINT, DWRITE_TEXT_ALIGNMENT_LEADING))?;
         let mini = Rect::new(12.0, 548.0, SIDEBAR_W - 24.0, 60.0);
         self.fill_round(mini, 0.0, 12.0, CARD_FILL);
         self.stroke_round(mini, 0.5, 12.0, EDGE, 1.0);

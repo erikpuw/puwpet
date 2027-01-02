@@ -23,6 +23,7 @@ pub enum Text {
     NavPets,
     NavDisplay,
     NavSystem,
+    Selected,
     ChoosePet,
     ChoosePetSub,
     FilterAll,
@@ -91,6 +92,7 @@ impl Language {
             Text::NavPets => ["Thú cưng", "Pets", "宠物", "반려동물", "ペット", "สัตว์เลี้ยง", "Питомцы"],
             Text::NavDisplay => ["Hiển thị", "Display", "显示", "화면", "表示", "การแสดงผล", "Экран"],
             Text::NavSystem => ["Hệ thống", "System", "系统", "시스템", "システム", "ระบบ", "Система"],
+            Text::Selected => ["Đang chọn", "Selected", "当前选择", "선택됨", "選択中", "กำลังเลือก", "Выбрано"],
             Text::ChoosePet => ["Chọn thú cưng", "Choose your pet", "选择宠物", "반려동물 고르기", "ペットを選ぶ", "เลือกสัตว์เลี้ยง", "Выберите питомца"],
             Text::ChoosePetSub => [
                 "Chạm vào một bé để đổi ngay trên màn hình",
