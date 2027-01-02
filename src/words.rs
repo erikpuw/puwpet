@@ -1,4 +1,4 @@
-//! Sáu ngôn ngữ của ứng dụng.
+//! Các ngôn ngữ của ứng dụng.
 use crate::pet::Pet;
 use crate::settings::Size;
 use windows::Win32::Globalization::GetUserDefaultUILanguage;
@@ -47,7 +47,7 @@ impl Language {
     pub fn code(self) -> &'static str {
         self.pick(["vi", "en", "zh", "ko", "ja", "th", "ru"])
     }
-    /// Windows dùng ngôn ngữ khác sáu thứ tiếng này thì dùng tiếng Anh.
+    /// Windows dùng ngôn ngữ ngoài danh sách này thì dùng tiếng Anh.
     fn of_windows() -> Self {
         match unsafe { GetUserDefaultUILanguage() } & 0x3ff {
             0x2a => Self::Vi,
@@ -55,11 +55,11 @@ impl Language {
             0x12 => Self::Ko,
             0x11 => Self::Ja,
             0x1e => Self::Th,
-            0x19 => Self::Ru
+            0x19 => Self::Ru,
             _ => Self::En,
         }
     }
-    fn pick(self, words: [&'static str; 6]) -> &'static str {
+    fn pick(self, words: [&'static str; Self::ALL.len()]) -> &'static str {
         words[self as usize]
     }
     /// Tên theo cách người bản xứ gọi.
@@ -68,7 +68,7 @@ impl Language {
     }
     /// Phông chữ có sẵn của Windows cho từng loại chữ.
     pub fn font(self) -> &'static str {
-        self.pick(["Segoe UI", "Segoe UI", "Microsoft YaHei UI", "Malgun Gothic", "Yu Gothic UI", "Leelawadee UI"])
+        self.pick(["Segoe UI", "Segoe UI", "Microsoft YaHei UI", "Malgun Gothic", "Yu Gothic UI", "Leelawadee UI", "Segoe UI"])
     }
 
     pub fn text(self, text: Text) -> &'static str {

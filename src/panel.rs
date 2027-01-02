@@ -21,6 +21,7 @@ use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::*;
+use windows_numerics::Vector2;
 
 // Bố cục theo điểm ảnh ở màn hình 100%.
 const WIDTH: i32 = 560;
@@ -32,7 +33,7 @@ const PICTURE: (i32, i32) = (106, 100);
 
 const PETS: i32 = 100;
 const SIZES: i32 = 200;
-const LANGUAGES: i32 = 300;
+const LANGUAGE: i32 = 300;
 const AUTOSTART: i32 = 400;
 const DOT: i32 = 401;
 const FLAT: i32 = 402;
@@ -78,13 +79,25 @@ struct Panel {
     scale: f32,
     target: ID2D1DCRenderTarget,
     brush: ID2D1SolidColorBrush,
+    stroke: ID2D1StrokeStyle,
     write: IDWriteFactory,
     pictures: Vec<ID2D1Bitmap>,
     autostart: bool,
+    popup_open: bool,
+}
+
+struct LangPopup {
+    current: Language,
+    hovered: Option<usize>,
+    picked: Option<Language>,
+    done: bool,
+    width: f32,
+    height: f32,
 }
 
 thread_local! {
     static PANEL: RefCell<Option<Panel>> = const { RefCell::new(None) };
+    static POPUP: RefCell<Option<LangPopup>> = const { RefCell::new(None) };
 }
 
 unsafe fn run() -> Result<()> {
@@ -99,19 +112,39 @@ unsafe fn run() -> Result<()> {
         ..Default::default()
     };
     RegisterClassW(&class);
+    let popup_class = WNDCLASSW {
+        style: CS_DROPSHADOW,
+        lpfnWndProc: Some(popup_proc),
+        hInstance: instance,
+        hCursor: LoadCursorW(None, IDC_HAND)?,
+        lpszClassName: w!("puwpet-lang-popup"),
+        ..Default::default()
+    };
+    RegisterClassW(&popup_class);
 
     let factory: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
     let format = D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_IGNORE };
     // Tự nhân tỉ lệ màn hình nên giữ 96 để một đơn vị là một điểm ảnh.
     let target = factory.CreateDCRenderTarget(&D2D1_RENDER_TARGET_PROPERTIES { pixelFormat: format, dpiX: 96.0, dpiY: 96.0, ..Default::default() })?;
     let brush = target.CreateSolidColorBrush(&color(INK), None)?;
+    let stroke = factory.CreateStrokeStyle(
+        &D2D1_STROKE_STYLE_PROPERTIES {
+            startCap: D2D1_CAP_STYLE_ROUND,
+            endCap: D2D1_CAP_STYLE_ROUND,
+            lineJoin: D2D1_LINE_JOIN_ROUND,
+            ..Default::default()
+        },
+        None,
+    )?;
     let mut panel = Panel {
         scale: 1.0,
         target,
         brush,
+        stroke,
         write: DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?,
         pictures: vec![],
         autostart: settings::autostart(),
+        popup_open: false,
     };
 
     let window = CreateWindowExW(
@@ -128,10 +161,10 @@ unsafe fn run() -> Result<()> {
         Some(instance),
         None,
     )?;
-    let ids = (0..6).map(|i| PETS + i).chain((0..3).map(|i| SIZES + i)).chain((0..6).map(|i| LANGUAGES + i)).chain([DOT, FLAT, AUTOSTART, GITHUB, DONE]);
+    let ids = (0..6).map(|i| PETS + i).chain((0..3).map(|i| SIZES + i)).chain([LANGUAGE, DOT, FLAT, AUTOSTART, GITHUB, DONE]);
     for id in ids {
         // Mỗi nhóm là một điểm dừng của phím Tab, phím mũi tên đi trong nhóm.
-        let first = matches!(id, PETS | SIZES | LANGUAGES | DOT | FLAT | AUTOSTART | GITHUB | DONE);
+        let first = matches!(id, PETS | SIZES | LANGUAGE | DOT | FLAT | AUTOSTART | GITHUB | DONE);
         let style = WS_CHILD | WS_VISIBLE | if first { WS_GROUP | WS_TABSTOP } else { WINDOW_STYLE(0) } | WINDOW_STYLE(BS_OWNERDRAW as u32);
         CreateWindowExW(WS_EX_LEFT, w!("BUTTON"), None, style, 0, 0, 0, 0, Some(window), Some(HMENU(id as usize as *mut _)), Some(instance), None)?;
     }
@@ -179,14 +212,14 @@ fn place(id: i32) -> (i32, i32, i32, i32) {
         AUTOSTART => (LEFT, 544, 336, 44),
         GITHUB => (LEFT + COLUMN, 620, CARD.0, 44),
         DONE => (LEFT + 2 * COLUMN, 620, CARD.0, 44),
-        LANGUAGES.. => (LEFT + (id - LANGUAGES) * 86, 444, 82, 44),
+        LANGUAGE => (LEFT, 444, 220, 44),
         SIZES.. => (LEFT + (id - SIZES) * COLUMN, 364, CARD.0, 44),
         _ => (LEFT + (id - PETS) % 3 * COLUMN, 52 + (id - PETS) / 3 * (CARD.1 + 8), CARD.0, CARD.1),
     }
 }
 
 fn chosen(id: i32, s: Settings, autostart: bool) -> bool {
-    id == PETS + s.pet as i32 || id == SIZES + s.size as i32 || id == LANGUAGES + s.language as i32 || (id == AUTOSTART && autostart) || (id == DOT && s.dot) || (id == FLAT && s.flat)
+    id == PETS + s.pet as i32 || id == SIZES + s.size as i32 || (id == AUTOSTART && autostart) || (id == DOT && s.dot) || (id == FLAT && s.flat)
 }
 
 fn label(id: i32, language: Language) -> &'static str {
@@ -196,7 +229,7 @@ fn label(id: i32, language: Language) -> &'static str {
         AUTOSTART => language.text(Text::Autostart),
         GITHUB => "GitHub",
         DONE => language.text(Text::Done),
-        LANGUAGES.. => Language::ALL[(id - LANGUAGES) as usize].name(),
+        LANGUAGE => language.name(),
         SIZES.. => language.size(Size::ALL[(id - SIZES) as usize]),
         _ => language.pet(Pet::ALL[(id - PETS) as usize]),
     }
@@ -307,6 +340,55 @@ impl Panel {
         D2D1_ROUNDED_RECT { rect, radiusX: radius * k, radiusY: radius * k }
     }
 
+    unsafe fn line(&self, from: (f32, f32), to: (f32, f32), hex: u32, width: f32) {
+        let k = self.scale;
+        let p = |(x, y): (f32, f32)| Vector2 { X: x * k, Y: y * k };
+        self.target.DrawLine(p(from), p(to), self.brush(hex), width * k, Some(&self.stroke));
+    }
+
+    unsafe fn globe(&self, x: f32, y: f32, hex: u32) {
+        const R: f32 = 6.5;
+        let k = self.scale;
+        for rx in [R, 2.8] {
+            let ring = D2D1_ELLIPSE { point: Vector2 { X: x * k, Y: y * k }, radiusX: rx * k, radiusY: R * k };
+            self.target.DrawEllipse(&ring, self.brush(hex), 1.25 * k, None);
+        }
+        self.line((x - R, y), (x + R, y), hex, 1.25);
+    }
+
+    unsafe fn checkmark(&self, x: f32, y: f32, hex: u32) {
+        self.line((x + 3.5, y + 8.0), (x + 6.5, y + 11.2), hex, 1.7);
+        self.line((x + 6.5, y + 11.2), (x + 12.2, y + 4.8), hex, 1.7);
+    }
+
+    unsafe fn draw_popup(&self, dc: HDC, bounds: &RECT, popup: &LangPopup) -> Result<()> {
+        const PAD: f32 = 5.0;
+        const ROW: f32 = 34.0;
+        self.target.BindDC(dc, bounds)?;
+        self.target.BeginDraw();
+        self.target.Clear(Some(&color(CARD_FILL)));
+        let t = &self.target;
+        let frame = self.round(0.0, 0.0, popup.width, popup.height, 0.5, 10.0);
+        t.FillRoundedRectangle(&frame, self.brush(CARD_FILL));
+        t.DrawRoundedRectangle(&frame, self.brush(EDGE), self.scale, None);
+        let row_w = popup.width - PAD * 2.0;
+        for (i, lang) in Language::ALL.into_iter().enumerate() {
+            let y = PAD + i as f32 * ROW;
+            let active = lang == popup.current;
+            let hovered = popup.hovered == Some(i);
+            if active || hovered {
+                let bg = if active { BLUE_SOFT } else { PRESSED };
+                t.FillRoundedRectangle(&self.round(PAD, y, row_w, ROW, 0.0, 7.0), self.brush(bg));
+            }
+            let area = self.round(PAD + 10.0, y, row_w - 38.0, ROW, 0.0, 0.0).rect;
+            self.text(lang.name(), area, Style { language: lang, size: 13.5, bold: active, ink: INK, align: DWRITE_TEXT_ALIGNMENT_LEADING })?;
+            if active {
+                self.checkmark(PAD + row_w - 24.0, y + (ROW - 16.0) / 2.0, BLUE);
+            }
+        }
+        t.EndDraw(None, None)
+    }
+
     unsafe fn draw_window(&self, dc: HDC, bounds: &RECT) -> Result<()> {
         self.begin(dc, bounds)?;
         let language = settings::current().language;
@@ -335,6 +417,7 @@ impl Panel {
         let body = self.round(0.0, 0.0, w, h, 3.0, 10.0);
         let fill = match (id, on, pressed) {
             (DONE, ..) => if pressed { INK } else { BLUE },
+            (LANGUAGE, ..) if self.popup_open => PRESSED,
             (_, _, true) => PRESSED,
             _ if switch => PAPER,
             (_, true, _) => BLUE_SOFT,
@@ -342,13 +425,18 @@ impl Panel {
         };
         t.FillRoundedRectangle(&body, self.brush(fill));
         if id != DONE && !switch {
-            let (edge, thick) = if on { (BLUE, 2.0) } else { (EDGE, 1.0) };
+            let (edge, thick) = if id == LANGUAGE && self.popup_open {
+                (BLUE, 1.5)
+            } else if on {
+                (BLUE, 2.0)
+            } else {
+                (EDGE, 1.0)
+            };
             t.DrawRoundedRectangle(&body, self.brush(edge), thick * self.scale, None);
         }
-        let is_language = (LANGUAGES..AUTOSTART).contains(&id);
-        let language = if is_language { Language::ALL[(id - LANGUAGES) as usize] } else { s.language };
+        let language = s.language;
         let name = label(id, s.language);
-        let mut style = Style { language, size: if is_language { 13.0 } else { 14.0 }, bold: on || id == DONE, ink: if id == DONE { CARD_FILL } else { INK }, align: DWRITE_TEXT_ALIGNMENT_CENTER };
+        let mut style = Style { language, size: 14.0, bold: on || id == DONE, ink: if id == DONE { CARD_FILL } else { INK }, align: DWRITE_TEXT_ALIGNMENT_CENTER };
         let mut area = self.round(4.0, 0.0, w - 8.0, h, 0.0, 0.0).rect;
         if (PETS..SIZES).contains(&id) {
             let left = (w - PICTURE.0 as f32) / 2.0;
@@ -356,6 +444,15 @@ impl Panel {
             t.DrawBitmap(&self.pictures[(id - PETS) as usize], Some(&picture), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None);
             area.top = (h - 34.0) * self.scale;
             area.bottom = (h - 6.0) * self.scale;
+        } else if id == LANGUAGE {
+            self.globe(22.0, h / 2.0, INK);
+            area.left = 38.0 * self.scale;
+            area.right = (w - 30.0) * self.scale;
+            style.align = DWRITE_TEXT_ALIGNMENT_LEADING;
+            style.bold = true;
+            let tip = (w - 18.0, h / 2.0 + 2.0);
+            self.line((tip.0 - 4.0, tip.1 - 4.0), tip, FAINT, 1.4);
+            self.line(tip, (tip.0 + 4.0, tip.1 - 4.0), FAINT, 1.4);
         } else if switch {
             // Công tắc gạt.
             t.FillRoundedRectangle(&self.round(8.0, 12.0, 38.0, 20.0, 0.0, 10.0), self.brush(if on { BLUE } else { OFF }));
@@ -369,6 +466,194 @@ impl Panel {
             t.DrawRoundedRectangle(&self.round(0.0, 0.0, w, h, 1.0, 12.0), self.brush(INK), 1.5 * self.scale, None);
         }
         t.EndDraw(None, None)
+    }
+}
+
+unsafe fn pick_language(window: HWND, current: Language) -> Option<Language> {
+    const PAD: f32 = 5.0;
+    const ROW: f32 = 34.0;
+    let scale = PANEL.with_borrow(|p| p.as_ref().map_or(1.0, |p| p.scale));
+    let k = |v: f32| (v * scale).round() as i32;
+    let button = GetDlgItem(Some(window), LANGUAGE).ok()?;
+    let mut rect = RECT::default();
+    GetWindowRect(button, &mut rect).ok()?;
+    let work = work_area(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST));
+    let (popup_w, popup_h) = (214.0, PAD * 2.0 + ROW * Language::ALL.len() as f32);
+    let (pw, ph) = (k(popup_w), k(popup_h));
+    let x = rect.left + k(3.0);
+    let y = if rect.bottom + k(1.0) + ph > work.bottom { rect.top - ph - k(1.0) } else { rect.bottom + k(1.0) };
+    let initial = Language::ALL.iter().position(|&l| l == current);
+    POPUP.with_borrow_mut(|slot| {
+        *slot = Some(LangPopup { current, hovered: initial, picked: None, done: false, width: popup_w, height: popup_h });
+    });
+    PANEL.with_borrow_mut(|p| {
+        if let Some(p) = p.as_mut() {
+            p.popup_open = true;
+        }
+    });
+    let _ = InvalidateRect(Some(button), None, false);
+    let instance = HINSTANCE(GetModuleHandleW(None).ok()?.0);
+    let popup = CreateWindowExW(
+        WS_EX_TOOLWINDOW,
+        w!("puwpet-lang-popup"),
+        None,
+        WS_POPUP,
+        x,
+        y,
+        pw,
+        ph,
+        Some(window),
+        None,
+        Some(instance),
+        None,
+    )
+    .ok();
+    let Some(popup) = popup else {
+        PANEL.with_borrow_mut(|p| {
+            if let Some(p) = p.as_mut() {
+                p.popup_open = false;
+            }
+        });
+        POPUP.with_borrow_mut(|slot| *slot = None);
+        let _ = InvalidateRect(Some(button), None, false);
+        return None;
+    };
+    let rgn = CreateRoundRectRgn(0, 0, pw + 1, ph + 1, k(20.0), k(20.0));
+    let _ = SetWindowRgn(popup, Some(rgn), true);
+    let _ = ShowWindow(popup, SW_SHOW);
+    let _ = SetForegroundWindow(popup);
+    let mut message = MSG::default();
+    while !POPUP.with_borrow(|slot| slot.as_ref().is_none_or(|s| s.done)) {
+        if !GetMessageW(&mut message, None, 0, 0).as_bool() {
+            PostQuitMessage(message.wParam.0 as i32);
+            break;
+        }
+        let _ = TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+    PANEL.with_borrow_mut(|p| {
+        if let Some(p) = p.as_mut() {
+            p.popup_open = false;
+        }
+    });
+    let picked = POPUP.with_borrow_mut(|slot| slot.take().and_then(|s| s.picked));
+    let _ = InvalidateRect(Some(button), None, false);
+    picked
+}
+
+extern "system" fn popup_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    const PAD: f32 = 5.0;
+    const ROW: f32 = 34.0;
+    unsafe {
+        match message {
+            WM_PAINT => {
+                let mut paint = PAINTSTRUCT::default();
+                let dc = BeginPaint(window, &mut paint);
+                let mut bounds = RECT::default();
+                let _ = GetClientRect(window, &mut bounds);
+                POPUP.with_borrow(|slot| {
+                    if let Some(popup) = slot.as_ref() {
+                        PANEL.with_borrow(|p| {
+                            if let Some(panel) = p.as_ref() {
+                                let _ = panel.draw_popup(dc, &bounds, popup);
+                            }
+                        });
+                    }
+                });
+                let _ = EndPaint(window, &paint);
+                LRESULT(0)
+            }
+            WM_ERASEBKGND => LRESULT(1),
+            WM_MOUSEMOVE => {
+                let scale = PANEL.with_borrow(|p| p.as_ref().map_or(1.0, |p| p.scale));
+                let y = (lparam.0 >> 16) as i16 as f32 / scale;
+                let row = if y >= PAD {
+                    let i = ((y - PAD) / ROW) as usize;
+                    (i < Language::ALL.len()).then_some(i)
+                } else {
+                    None
+                };
+                let changed = POPUP.with_borrow_mut(|slot| {
+                    let Some(popup) = slot.as_mut() else { return false };
+                    if popup.hovered != row {
+                        popup.hovered = row;
+                        true
+                    } else {
+                        false
+                    }
+                });
+                if changed {
+                    let _ = InvalidateRect(Some(window), None, false);
+                }
+                LRESULT(0)
+            }
+            WM_LBUTTONUP => {
+                let scale = PANEL.with_borrow(|p| p.as_ref().map_or(1.0, |p| p.scale));
+                let y = (lparam.0 >> 16) as i16 as f32 / scale;
+                let row = if y >= PAD {
+                    let i = ((y - PAD) / ROW) as usize;
+                    (i < Language::ALL.len()).then_some(i)
+                } else {
+                    None
+                };
+                POPUP.with_borrow_mut(|slot| {
+                    if let Some(popup) = slot.as_mut() {
+                        if let Some(i) = row {
+                            popup.picked = Some(Language::ALL[i]);
+                        }
+                        popup.done = true;
+                    }
+                });
+                let _ = DestroyWindow(window);
+                LRESULT(0)
+            }
+            WM_KEYDOWN => {
+                let key = VIRTUAL_KEY(wparam.0 as u16);
+                match key {
+                    VK_ESCAPE => {
+                        POPUP.with_borrow_mut(|slot| {
+                            if let Some(popup) = slot.as_mut() {
+                                popup.done = true;
+                            }
+                        });
+                        let _ = DestroyWindow(window);
+                    }
+                    VK_RETURN | VK_SPACE => {
+                        POPUP.with_borrow_mut(|slot| {
+                            if let Some(popup) = slot.as_mut() {
+                                if let Some(i) = popup.hovered {
+                                    popup.picked = Some(Language::ALL[i]);
+                                }
+                                popup.done = true;
+                            }
+                        });
+                        let _ = DestroyWindow(window);
+                    }
+                    VK_UP | VK_DOWN => {
+                        let len = Language::ALL.len();
+                        POPUP.with_borrow_mut(|slot| {
+                            if let Some(popup) = slot.as_mut() {
+                                let cur = popup.hovered.unwrap_or(0);
+                                popup.hovered = Some(if key == VK_UP { (cur + len - 1) % len } else { (cur + 1) % len });
+                            }
+                        });
+                        let _ = InvalidateRect(Some(window), None, false);
+                    }
+                    _ => {}
+                }
+                LRESULT(0)
+            }
+            WM_ACTIVATE if (wparam.0 & 0xffff) as u32 == WA_INACTIVE => {
+                POPUP.with_borrow_mut(|slot| {
+                    if let Some(popup) = slot.as_mut() {
+                        popup.done = true;
+                    }
+                });
+                let _ = DestroyWindow(window);
+                LRESULT(0)
+            }
+            _ => DefWindowProcW(window, message, wparam, lparam),
+        }
     }
 }
 
@@ -391,7 +676,10 @@ unsafe fn press(window: HWND, id: i32) {
         }
         DOT => s.dot = !s.dot,
         FLAT => s.flat = !s.flat,
-        LANGUAGES..=305 => s.language = Language::ALL[(id - LANGUAGES) as usize],
+        LANGUAGE => {
+            let Some(chosen) = pick_language(window, s.language) else { return };
+            s.language = chosen;
+        }
         SIZES..=202 => s.size = Size::ALL[(id - SIZES) as usize],
         PETS..=105 => s.pet = Pet::ALL[(id - PETS) as usize],
         _ => return,
