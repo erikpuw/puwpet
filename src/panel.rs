@@ -32,7 +32,7 @@ const CONTENT_W: f32 = 524.0;
 const FOOTER_Y: f32 = 556.0;
 
 // Vùng lưới thú cưng cuộn độc lập.
-const PET_VIEW_TOP: f32 = 80.0;
+const PET_VIEW_TOP: f32 = 112.0;
 const PET_VIEW_BOTTOM: f32 = 462.0;
 const PET_CARD_W: f32 = 162.0;
 const PET_CARD_H: f32 = 154.0;
@@ -257,15 +257,14 @@ fn nav_rect(i: usize) -> Rect {
 }
 
 fn filter_rect(i: usize) -> Rect {
-    // 3 nút lọc cố định góc phải hàng tiêu đề tab Thú cưng.
+    // 3 nút lọc căn trái thành hàng riêng dưới tiêu đề, ngay trên lưới thú cưng.
     let widths = [82.0, 68.0, 68.0];
-    let gap = 6.0;
-    let total = widths[0] + widths[1] + widths[2] + gap * 2.0;
-    let mut x = CONTENT_X + CONTENT_W - total;
+    let gap = 8.0;
+    let mut x = CONTENT_X;
     for w in widths.iter().take(i) {
         x += *w + gap;
     }
-    Rect::new(x, 19.0, widths[i], 28.0)
+    Rect::new(x, 72.0, widths[i], 28.0)
 }
 
 fn size_rect(i: usize) -> Rect {
@@ -614,8 +613,8 @@ impl Panel {
 
     unsafe fn draw_pets_tab(&self, s: Settings) -> Result<()> {
         let language = s.language;
-        self.text(language.text(Text::ChoosePet), Rect::new(CONTENT_X, 20.0, 290.0, 26.0), Style::line(language, 18.0, true, INK, DWRITE_TEXT_ALIGNMENT_LEADING))?;
-        self.text(language.text(Text::ChoosePetSub), Rect::new(CONTENT_X, 46.0, 290.0, 20.0), Style::line(language, 12.0, false, FAINT, DWRITE_TEXT_ALIGNMENT_LEADING))?;
+        self.text(language.text(Text::ChoosePet), Rect::new(CONTENT_X, 20.0, CONTENT_W, 26.0), Style::line(language, 18.0, true, INK, DWRITE_TEXT_ALIGNMENT_LEADING))?;
+        self.text(language.text(Text::ChoosePetSub), Rect::new(CONTENT_X, 46.0, CONTENT_W, 20.0), Style::line(language, 12.0, false, FAINT, DWRITE_TEXT_ALIGNMENT_LEADING))?;
 
         for (i, &filter) in PetFilter::ALL.iter().enumerate() {
             let r = filter_rect(i);
