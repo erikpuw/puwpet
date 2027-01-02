@@ -14,6 +14,10 @@ pub const ABOUT: Words = [
     "マウスを追いかけるデスクトップペットのインストーラー",
     "ตัวติดตั้งสัตว์เลี้ยงวิ่งตามเมาส์สำหรับ Windows",
     "Установщик настольного питомца, который бегает за курсором",
+    "Instalador de la mascota que persigue el ratón en Windows",
+    "Instalador do pet que persegue o mouse no Windows",
+    "Installationsprogramm für das Desktop-Haustier auf Windows",
+    "Installateur de l'animal qui suit votre souris sur Windows",
 ];
 pub const UNINSTALL_TITLE: Words = [
     "Gỡ cài đặt puwpet khỏi máy tính này",
@@ -23,6 +27,10 @@ pub const UNINSTALL_TITLE: Words = [
     "このパソコンから puwpet をアンインストール",
     "ถอนการติดตั้ง puwpet ออกจากคอมพิวเตอร์นี้",
     "Удалить puwpet с этого компьютера",
+    "Desinstalar puwpet de este equipo",
+    "Desinstalar o puwpet deste computador",
+    "puwpet von diesem Computer deinstallieren",
+    "Désinstaller puwpet de cet ordinateur",
 ];
 pub const INSTALL_DIR: Words = [
     "Thư mục cài đặt",
@@ -32,6 +40,10 @@ pub const INSTALL_DIR: Words = [
     "インストール先フォルダー",
     "โฟลเดอร์ติดตั้ง",
     "Папка установки",
+    "Carpeta de instalación",
+    "Pasta de instalação",
+    "Installationsordner",
+    "Dossier d'installation",
 ];
 pub const FOLDER: Words = [
     "Thư mục",
@@ -41,6 +53,10 @@ pub const FOLDER: Words = [
     "フォルダー",
     "โฟลเดอร์",
     "Папка",
+    "Carpeta",
+    "Pasta",
+    "Ordner",
+    "Dossier",
 ];
 pub const BROWSE: Words = [
     "Chọn thư mục…",
@@ -50,6 +66,10 @@ pub const BROWSE: Words = [
     "参照…",
     "เลือกโฟลเดอร์…",
     "Обзор…",
+    "Examinar…",
+    "Procurar…",
+    "Durchsuchen…",
+    "Parcourir…",
 ];
 pub const PICK_DIR: Words = [
     "Chọn thư mục cài đặt puwpet",
@@ -59,6 +79,10 @@ pub const PICK_DIR: Words = [
     "puwpet のインストール先フォルダーを選択",
     "เลือกโฟลเดอร์ติดตั้ง puwpet",
     "Выберите папку для установки puwpet",
+    "Elige la carpeta de instalación de puwpet",
+    "Escolha a pasta de instalação do puwpet",
+    "Installationsordner für puwpet wählen",
+    "Choisissez le dossier d'installation de puwpet",
 ];
 pub const START_WITH_WINDOWS: Words = [
     "Khởi động cùng Windows",
@@ -68,6 +92,10 @@ pub const START_WITH_WINDOWS: Words = [
     "Windows と同時に起動",
     "เริ่มพร้อม Windows",
     "Запускать вместе с Windows",
+    "Iniciar con Windows",
+    "Iniciar com o Windows",
+    "Mit Windows starten",
+    "Démarrer avec Windows",
 ];
 pub const START_MENU: Words = [
     "Tạo lối tắt trong Start Menu",
@@ -77,6 +105,10 @@ pub const START_MENU: Words = [
     "スタートメニューにショートカットを作成",
     "สร้างทางลัดในเมนูเริ่ม",
     "Создать ярлык в меню «Пуск»",
+    "Crear acceso directo en el menú Inicio",
+    "Criar atalho no menu Iniciar",
+    "Verknüpfung im Startmenü erstellen",
+    "Créer un raccourci dans le menu Démarrer",
 ];
 pub const DESKTOP: Words = [
     "Tạo lối tắt ngoài Desktop",
@@ -86,6 +118,10 @@ pub const DESKTOP: Words = [
     "デスクトップにショートカットを作成",
     "สร้างทางลัดบนเดสก์ท็อป",
     "Создать ярлык на рабочем столе",
+    "Crear acceso directo en el escritorio",
+    "Criar atalho na área de trabalho",
+    "Verknüpfung auf dem Desktop erstellen",
+    "Créer un raccourci sur le bureau",
 ];
 pub const LAUNCH: Words = [
     "Mở puwpet sau khi cài xong",
@@ -95,6 +131,10 @@ pub const LAUNCH: Words = [
     "インストール後に puwpet を起動",
     "เปิด puwpet หลังติดตั้งเสร็จ",
     "Запустить puwpet после установки",
+    "Abrir puwpet al finalizar la instalación",
+    "Abrir o puwpet após a instalação",
+    "puwpet nach der Installation starten",
+    "Lancer puwpet après l'installation",
 ];
 pub const CHANGES: Words = [
     "Quyền & thay đổi trên máy",
@@ -104,6 +144,10 @@ pub const CHANGES: Words = [
     "権限とシステムへの変更",
     "สิทธิ์และการเปลี่ยนแปลงในเครื่อง",
     "Права и изменения в системе",
+    "Permisos y cambios en el sistema",
+    "Permissões e alterações no sistema",
+    "Berechtigungen & Systemänderungen",
+    "Autorisations et modifications système",
 ];
 pub const UAC_GRANTED: Words = [
     "• Quyền quản trị (UAC): Đã cấp",
@@ -113,6 +157,10 @@ pub const UAC_GRANTED: Words = [
     "• 管理者権限 (UAC): 許可済み",
     "• สิทธิ์ผู้ดูแล (UAC): ได้รับแล้ว",
     "• Права администратора (UAC): Предоставлены",
+    "• Administrador (UAC): Concedido",
+    "• Administrador (UAC): Concedido",
+    "• Administrator (UAC): Erteilt",
+    "• Administrateur (UAC) : Accordé",
 ];
 pub const UAC_ASKS: Words = [
     "• Quyền quản trị (UAC): Sẽ hỏi khi bấm để ghi vào thư mục hệ thống",
@@ -122,6 +170,10 @@ pub const UAC_ASKS: Words = [
     "• 管理者権限 (UAC): システムフォルダーに書き込むときに確認します",
     "• สิทธิ์ผู้ดูแล (UAC): จะถามเมื่อต้องเขียนลงโฟลเดอร์ระบบ",
     "• Права администратора (UAC): Будут запрошены при записи в системную папку",
+    "• Administrador (UAC): Se pedirá permiso para escribir en la carpeta del sistema",
+    "• Administrador (UAC): Será solicitado para gravar na pasta do sistema",
+    "• Administrator (UAC): Fragt beim Schreiben in den Systemordner nach",
+    "• Administrateur (UAC) : Demandé pour écrire dans le dossier système",
 ];
 pub const UAC_NOT_NEEDED: Words = [
     "• Quyền quản trị (UAC): Không cần (cài trong thư mục người dùng)",
@@ -131,6 +183,10 @@ pub const UAC_NOT_NEEDED: Words = [
     "• 管理者権限 (UAC): 不要 (ユーザーフォルダーにインストール)",
     "• สิทธิ์ผู้ดูแล (UAC): ไม่ต้องใช้ (ติดตั้งในโฟลเดอร์ผู้ใช้)",
     "• Права администратора (UAC): Не требуются (установка в папку пользователя)",
+    "• Administrador (UAC): No requerido (instalación en carpeta de usuario)",
+    "• Administrador (UAC): Não necessário (instalação na pasta do usuário)",
+    "• Administrator (UAC): Nicht erforderlich (Benutzerordner)",
+    "• Administrateur (UAC) : Non requis (dossier utilisateur)",
 ];
 pub const ADDS_STARTUP: Words = [
     "• Thêm puwpet vào danh sách khởi động của Windows (không cần UAC)",
@@ -140,6 +196,10 @@ pub const ADDS_STARTUP: Words = [
     "• puwpet を Windows のスタートアップに追加します (UAC 不要)",
     "• เพิ่ม puwpet ในรายการเริ่มพร้อม Windows (ไม่ต้องใช้ UAC)",
     "• Добавляет puwpet в автозагрузку Windows (UAC не требуется)",
+    "• Añade puwpet al inicio de Windows (sin UAC)",
+    "• Adiciona o puwpet à inicialização do Windows (sem UAC)",
+    "• Fügt puwpet dem Windows-Autostart hinzu (ohne UAC)",
+    "• Ajoute puwpet au démarrage de Windows (sans UAC)",
 ];
 pub const NO_STARTUP: Words = [
     "• Không tự khởi động cùng Windows",
@@ -149,6 +209,10 @@ pub const NO_STARTUP: Words = [
     "• Windows と同時には起動しません",
     "• ไม่เริ่มพร้อม Windows",
     "• Не запускается автоматически вместе с Windows",
+    "• No se iniciará automáticamente con Windows",
+    "• Não iniciará automaticamente com o Windows",
+    "• Startet nicht automatisch mit Windows",
+    "• Ne démarrera pas automatiquement avec Windows",
 ];
 pub const REGISTERS: Words = [
     "• Đăng ký gỡ cài đặt trong Windows Settings -> Apps",
@@ -158,6 +222,10 @@ pub const REGISTERS: Words = [
     "• Windows の設定 -> アプリにアンインストール項目を登録します",
     "• ลงทะเบียนรายการถอนการติดตั้งใน Windows Settings -> Apps",
     "• Регистрирует удаление в Параметры Windows -> Приложения",
+    "• Registra la desinstalación en Configuración -> Aplicaciones",
+    "• Registra a desinstalação em Configurações -> Aplicativos",
+    "• Registriert die Deinstallation in Einstellungen -> Apps",
+    "• Enregistre la désinstallation dans Paramètres -> Applications",
 ];
 pub const REMOVES: Words = [
     "• Tắt puwpet, xoá mục khởi động, lối tắt và mục Settings -> Apps",
@@ -167,6 +235,10 @@ pub const REMOVES: Words = [
     "• puwpet を終了し、スタートアップ、ショートカット、アプリ一覧の項目を削除します",
     "• ปิด puwpet ลบรายการเริ่มต้น ทางลัด และรายการใน Settings -> Apps",
     "• Закрывает puwpet, удаляет автозагрузку, ярлыки и запись в Параметры -> Приложения",
+    "• Cierra puwpet y elimina inicio automático, accesos directos y registro",
+    "• Fecha o puwpet e remove inicialização, atalhos e registro",
+    "• Beendet puwpet und entfernt Autostart, Verknüpfungen und Eintrag",
+    "• Ferme puwpet et supprime démarrage, raccourcis et entrée",
 ];
 pub const KEEPS: Words = [
     "• Giữ nguyên thú cưng, kích thước và ngôn ngữ đã chọn",
@@ -176,6 +248,10 @@ pub const KEEPS: Words = [
     "• 選んだペット、大きさ、言語は残します",
     "• เก็บสัตว์เลี้ยง ขนาด และภาษาที่เลือกไว้",
     "• Сохраняет выбранного питомца, размер и язык",
+    "• Conserva tu mascota, tamaño e idioma elegidos",
+    "• Mantém o pet, tamanho e idioma escolhidos",
+    "• Behält Haustier, Größe und Sprache bei",
+    "• Conserve l'animal, la taille et la langue choisis",
 ];
 pub const UNSIGNED: Words = [
     "Bản cài đặt chưa có chữ ký số (Unsigned)",
@@ -185,8 +261,24 @@ pub const UNSIGNED: Words = [
     "デジタル署名のないインストーラー",
     "ตัวติดตั้งไม่มีลายเซ็นดิจิทัล",
     "Установщик без цифровой подписи (Unsigned)",
+    "Instalador sin firma digital (Unsigned)",
+    "Instalador sem assinatura digital (Unsigned)",
+    "Nicht signierter Installer (Unsigned)",
+    "Installateur non signé (Unsigned)",
 ];
-pub const INSTALL: Words = ["Cài đặt", "Install", "安装", "설치", "インストール", "ติดตั้ง", "Установить"];
+pub const INSTALL: Words = [
+    "Cài đặt",
+    "Install",
+    "安装",
+    "설치",
+    "インストール",
+    "ติดตั้ง",
+    "Установить",
+    "Instalar",
+    "Instalar",
+    "Installieren",
+    "Installer",
+];
 pub const UNINSTALL: Words = [
     "Gỡ cài đặt",
     "Uninstall",
@@ -195,9 +287,37 @@ pub const UNINSTALL: Words = [
     "アンインストール",
     "ถอนการติดตั้ง",
     "Удалить",
+    "Desinstalar",
+    "Desinstalar",
+    "Deinstallieren",
+    "Désinstaller",
 ];
-pub const CLOSE: Words = ["Đóng", "Cancel", "取消", "취소", "キャンセル", "ยกเลิก", "Отмена"];
-pub const FINISH: Words = ["Hoàn tất", "Finish", "完成", "마침", "完了", "เสร็จสิ้น", "Готово"];
+pub const CLOSE: Words = [
+    "Đóng",
+    "Cancel",
+    "取消",
+    "취소",
+    "キャンセル",
+    "ยกเลิก",
+    "Отмена",
+    "Cancelar",
+    "Cancelar",
+    "Abbrechen",
+    "Annuler",
+];
+pub const FINISH: Words = [
+    "Hoàn tất",
+    "Finish",
+    "完成",
+    "마침",
+    "完了",
+    "เสร็จสิ้น",
+    "Готово",
+    "Finalizar",
+    "Concluir",
+    "Fertig",
+    "Terminer",
+];
 pub const INSTALLING: Words = [
     "Đang cài đặt…",
     "Installing…",
@@ -206,6 +326,10 @@ pub const INSTALLING: Words = [
     "インストール中…",
     "กำลังติดตั้ง…",
     "Установка…",
+    "Instalando…",
+    "Instalando…",
+    "Installiere…",
+    "Installation…",
 ];
 pub const UNINSTALLING: Words = [
     "Đang gỡ…",
@@ -215,6 +339,10 @@ pub const UNINSTALLING: Words = [
     "アンインストール中…",
     "กำลังถอน…",
     "Удаление…",
+    "Desinstalando…",
+    "Desinstalando…",
+    "Deinstalliere…",
+    "Désinstallation…",
 ];
 pub const INSTALL_WAIT: Words = [
     "Đang cài đặt puwpet, vui lòng chờ…",
@@ -224,6 +352,10 @@ pub const INSTALL_WAIT: Words = [
     "puwpet をインストールしています。お待ちください…",
     "กำลังติดตั้ง puwpet โปรดรอสักครู่…",
     "Установка puwpet, пожалуйста, подождите…",
+    "Instalando puwpet, espera un momento…",
+    "Instalando o puwpet, aguarde…",
+    "puwpet wird installiert, bitte warten…",
+    "Installation de puwpet, veuillez patienter…",
 ];
 pub const UNINSTALL_WAIT: Words = [
     "Đang gỡ cài đặt puwpet, vui lòng chờ…",
@@ -233,6 +365,10 @@ pub const UNINSTALL_WAIT: Words = [
     "puwpet をアンインストールしています。お待ちください…",
     "กำลังถอนการติดตั้ง puwpet โปรดรอสักครู่…",
     "Удаление puwpet, пожалуйста, подождите…",
+    "Desinstalando puwpet, espera un momento…",
+    "Desinstalando o puwpet, aguarde…",
+    "puwpet wird deinstalliert, bitte warten…",
+    "Désinstallation de puwpet, veuillez patienter…",
 ];
 pub const INSTALLED: Words = [
     "Đã cài đặt thành công {app} tại {}",
@@ -242,6 +378,10 @@ pub const INSTALLED: Words = [
     "{app} を {} にインストールしました",
     "ติดตั้ง {app} ที่ {} แล้ว",
     "{app} успешно установлен в {}",
+    "{app} instalado correctamente en {}",
+    "{app} instalado com sucesso em {}",
+    "{app} erfolgreich in {} installiert",
+    "{app} installé avec succès dans {}",
 ];
 pub const UNINSTALLED: Words = [
     "Đã gỡ cài đặt puwpet khỏi máy.",
@@ -251,6 +391,10 @@ pub const UNINSTALLED: Words = [
     "puwpet をアンインストールしました。",
     "ถอนการติดตั้ง puwpet แล้ว",
     "puwpet удалён с компьютера.",
+    "puwpet se ha desinstalado.",
+    "puwpet foi desinstalado.",
+    "puwpet wurde deinstalliert.",
+    "puwpet a été désinstallé.",
 ];
 pub const UAC_REFUSED: Words = [
     "Đã huỷ xin quyền quản trị (UAC): {}",
@@ -260,4 +404,8 @@ pub const UAC_REFUSED: Words = [
     "管理者権限の要求がキャンセルされました (UAC): {}",
     "ยกเลิกการขอสิทธิ์ผู้ดูแล (UAC): {}",
     "Запрос прав администратора (UAC) отменён: {}",
+    "Se canceló el permiso de administrador (UAC): {}",
+    "Elevação UAC cancelada: {}",
+    "UAC-Abfrage abgebrochen: {}",
+    "Élévation UAC annulée : {}",
 ];

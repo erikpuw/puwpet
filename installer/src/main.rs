@@ -294,7 +294,7 @@ impl From<RectF> for D2D_RECT_F {
 }
 
 const LANG_BUTTON: RectF = rect(WIN_W - 22.0 - 132.0, 22.0, WIN_W - 22.0, 50.0);
-const LANG_ROW: f32 = 30.0;
+const LANG_ROW: f32 = 26.0;
 const LANG_LIST: RectF = rect(
     LANG_BUTTON.left,
     LANG_BUTTON.bottom + 2.0,
@@ -1089,7 +1089,7 @@ impl App {
                 );
                 if current {
                     g.checkmark(
-                        rect(r.right - 24.0, r.top + 7.0, r.right - 8.0, r.top + 23.0),
+                        rect(r.right - 24.0, r.top + 5.0, r.right - 8.0, r.top + 21.0),
                         text_pri,
                     );
                 }
