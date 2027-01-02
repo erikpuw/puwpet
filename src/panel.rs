@@ -594,8 +594,8 @@ impl Panel {
 
         // Chân trang cố định: puwpet vX.Y.Z · puw3D-engine + nút Xong.
         self.line((SIDEBAR_W, FOOTER_Y), (WIDTH as f32, FOOTER_Y), EDGE, 1.0);
-        self.text(concat!("puwpet v", env!("CARGO_PKG_VERSION")), Rect::new(CONTENT_X, FOOTER_Y, 98.0, 64.0), Style::line(language, 12.5, true, INK, DWRITE_TEXT_ALIGNMENT_LEADING))?;
-        self.text("·  puw3D-engine", Rect::new(CONTENT_X + 98.0, FOOTER_Y, 160.0, 64.0), Style::line(Language::En, 12.5, false, FAINT, DWRITE_TEXT_ALIGNMENT_LEADING))?;
+        self.text(concat!("puwpet v", env!("CARGO_PKG_VERSION")), Rect::new(CONTENT_X, FOOTER_Y, 84.0, 64.0), Style::line(Language::En, 12.5, true, INK, DWRITE_TEXT_ALIGNMENT_LEADING))?;
+        self.text("· puw3D-engine", Rect::new(CONTENT_X + 84.0, FOOTER_Y, 160.0, 64.0), Style::line(Language::En, 12.5, false, FAINT, DWRITE_TEXT_ALIGNMENT_LEADING))?;
 
         let done = Rect::from_tuple(DONE_BTN);
         let done_fill = if self.pressed == Some(Hit::Done) {
